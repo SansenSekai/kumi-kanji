@@ -398,6 +398,10 @@ select { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px
 .auth-form { display: flex; flex-direction: column; gap: 0.8rem; text-align: left; margin-top: 1rem; }
 .auth-form.inline { max-width: 340px; margin-top: 0.8rem; }
 .auth-form.inline > .btn { align-self: flex-start; }
+.how details { border-bottom: 1px solid var(--line); padding: 0.5rem 0; max-width: 720px; }
+.how summary { cursor: pointer; font-weight: 600; padding: 0.2rem 0; }
+.how details > :not(summary) { margin: 0.5rem 0 0.2rem; line-height: 1.55; }
+.how ul { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.35rem; }
 .level-panel { max-width: 520px; padding: 0.9rem 1rem; margin-top: 0.6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .level-panel p { margin: 0 0 0.7rem; }
 .level-options { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 0.8rem; }

@@ -5,6 +5,7 @@ import { updateSettings, useSettings, type Theme } from '../learning/settings'
 import { AccountSection } from '../auth/AccountSection'
 import { ProfileSection } from '../auth/ProfileSection'
 import { LevelSection } from './LevelSection'
+import { HowItWorks } from './HowItWorks'
 
 export function SettingsPage() {
   const settings = useSettings()
@@ -107,6 +108,8 @@ export function SettingsPage() {
         </div>
         {message && <p>{message}</p>}
       </section>
+
+      <HowItWorks />
 
       <footer className="credits muted small">
         Куми-Кандзи v{__APP_VERSION__} · <Link to="/about">О проекте, правила и источники данных</Link>
