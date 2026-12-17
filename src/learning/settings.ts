@@ -13,9 +13,11 @@ export interface Settings {
   furigana: boolean
   /** colour scheme; `auto` follows the device */
   theme: Theme
+  /** the level the learner started from (the items below it were marked as known) */
+  startLevel: 5 | 4 | 3
 }
 
-export const DEFAULT_SETTINGS: Settings = { lessonSize: 5, strokeTolerance: 1, furigana: true, theme: 'auto' }
+export const DEFAULT_SETTINGS: Settings = { lessonSize: 5, strokeTolerance: 1, furigana: true, theme: 'auto', startLevel: 5 }
 
 export function useSettings(): Settings {
   const row = useLiveQuery(() => db.settings.get('settings'), [])

@@ -34,6 +34,19 @@ export async function learn(id: ItemId, outcome: Outcome) {
   await log(id, 'lesson', outcome)
 }
 
+/**
+ * A card for an item the learner says they already know (choosing a start level). It looks like three successful
+ * reviews in the past, and its next review is spread over the coming weeks so that a few hundred cards do not
+ * all fall due on the same day.
+ */
+export function assumedKnownCard(id: ItemId, now: Date, spreadDays = 30): CardRow {
+  const day = 86400000
+  let card = createEmptyCard(new Date(+now - 40 * day))
+  for (const ago of [40, 25, 10]) card = scheduler.next(card, new Date(+now - ago * day), Rating.Good).card
+  card.due = new Date(+now + (1 + Math.random() * (spreadDays - 1)) * day)
+  return { ...card, id, type: parseId(id).type, learnedAt: +now, updatedAt: +now, dirty: 0 }
+}
+
 export async function grade(id: ItemId, exercise: ExerciseKind, outcome: Outcome) {
   const row = await db.cards.get(id)
   if (row) {

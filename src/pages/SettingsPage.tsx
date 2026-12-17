@@ -4,6 +4,7 @@ import { exportProgress, importProgress, resetProgress } from '../db/backup'
 import { updateSettings, useSettings, type Theme } from '../learning/settings'
 import { AccountSection } from '../auth/AccountSection'
 import { ProfileSection } from '../auth/ProfileSection'
+import { LevelSection } from './LevelSection'
 
 export function SettingsPage() {
   const settings = useSettings()
@@ -72,6 +73,8 @@ export function SettingsPage() {
           <input type="checkbox" checked={settings.furigana} onChange={(e) => updateSettings({ furigana: e.target.checked })} />
         </label>
       </section>
+
+      <LevelSection />
 
       <AccountSection />
 

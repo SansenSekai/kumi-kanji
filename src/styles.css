@@ -398,6 +398,15 @@ select { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px
 .auth-form { display: flex; flex-direction: column; gap: 0.8rem; text-align: left; margin-top: 1rem; }
 .auth-form.inline { max-width: 340px; margin-top: 0.8rem; }
 .auth-form.inline > .btn { align-self: flex-start; }
+.level-panel { max-width: 520px; padding: 0.9rem 1rem; margin-top: 0.6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.level-panel p { margin: 0 0 0.7rem; }
+.level-options { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 0.8rem; }
+.level-option { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.level-option.active { border-color: var(--accent); background: var(--accent-soft); }
+.level-option input { margin-top: 0.25rem; }
+.level-warning { padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--bad-soft); color: var(--text); font-size: 0.92rem; margin-bottom: 0.7rem; }
+.check { display: flex; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.8rem; cursor: pointer; }
+.check input { margin-top: 0.25rem; }
 .auth-form label, .invite-form label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; color: var(--muted); }
 .auth-form input, .invite-form input, .admin input[type=number] {
   font: inherit; font-size: 1rem; padding: 0.55rem 0.7rem; border-radius: 10px; color: var(--text);

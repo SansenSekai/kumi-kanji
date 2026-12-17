@@ -3,6 +3,10 @@ import { syncTransaction, uuid } from './db'
 import { cardToRecord, confusionToRecord, logToSync, settingToRecord } from '../sync/model'
 import { NetworkError } from '../auth/api'
 import { replaceOnServer } from '../sync/engine'
+import type { Store } from '../data/store'
+import { itemsBeforeLevel, type StartLevel } from '../learning/curriculum'
+import { assumedKnownCard } from '../learning/srs'
+import { DEFAULT_SETTINGS } from '../learning/settings'
 
 const FORMAT = 'kanji-progress'
 
@@ -62,6 +66,30 @@ export async function resetProgress() {
   await replaceServer(settings.map(settingToRecord), [])
   await syncTransaction(async () => {
     await Promise.all([db.cards.clear(), db.logs.clear(), db.confusions.clear()])
+  })
+}
+
+/**
+ * Deletes all progress (here and on the server) and marks everything below `level` as known.
+ * Settings are kept; the chosen level is stored in them.
+ */
+export async function setStartLevel(store: Store, level: StartLevel) {
+  const now = Date.now()
+  const cards = itemsBeforeLevel(store, level).map((id) => assumedKnownCard(id, new Date(now)))
+  const rows = await db.settings.toArray()
+  const current = rows.find((r) => r.key === 'settings')
+  const settings: SettingRow = {
+    key: 'settings',
+    value: { ...DEFAULT_SETTINGS, ...(current?.value as object | undefined), startLevel: level },
+    updatedAt: now,
+    dirty: 0,
+  }
+  const kept = [...rows.filter((r) => r.key !== 'settings'), settings]
+  await replaceServer([...cards.map(cardToRecord), ...kept.map(settingToRecord)], [])
+  await syncTransaction(async () => {
+    await Promise.all([db.cards.clear(), db.logs.clear(), db.confusions.clear()])
+    await db.cards.bulkPut(cards)
+    await db.settings.bulkPut(kept)
   })
 }
 

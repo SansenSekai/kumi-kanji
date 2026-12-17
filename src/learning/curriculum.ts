@@ -44,6 +44,28 @@ export function nextLessonItems(store: Store, learned: Set<string>, size: number
   return out
 }
 
+export type StartLevel = 5 | 4 | 3
+
+/**
+ * Everything the learner is assumed to know when starting at `level`: every kanji of the lower levels (with N3
+ * that is all N5 and N4 kanji), together with the radicals and simpler kanji they are built from.
+ */
+export function itemsBeforeLevel(store: Store, level: StartLevel): ItemId[] {
+  const known = new Set<ItemId>()
+  const add = (k: Kanji) => {
+    if (known.has(kanjiId(k.ch))) return
+    known.add(kanjiId(k.ch))
+    // the parts of a known kanji were learned with it, even when a part is a kanji of a higher level
+    for (const p of k.parts) {
+      const sub = store.kanjiBy.get(p.el)
+      if (sub) add(sub)
+      else if (store.radicalBy.has(p.el)) known.add(radicalId(p.el))
+    }
+  }
+  store.kanji.filter((k) => k.jlpt > level).forEach(add)
+  return learningOrder(store).filter((id) => known.has(id))
+}
+
 export function availableLessonCount(store: Store, learned: Set<string>) {
   return learningOrder(store).filter((id) => !learned.has(id)).length
 }
