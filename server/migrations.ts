@@ -65,4 +65,21 @@ CREATE TABLE logs (
 CREATE INDEX logs_rev ON logs(user_id, rev);
 `,
   },
+  {
+    version: 2,
+    sql: `
+CREATE TABLE reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  username TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  created_at INTEGER NOT NULL,
+  resolved_at INTEGER
+);
+CREATE INDEX reports_status ON reports(status, created_at);
+`,
+  },
 ]

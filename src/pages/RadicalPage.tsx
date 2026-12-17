@@ -6,6 +6,7 @@ import { useLearned } from '../data/hooks'
 import { KanjiSvg } from '../strokes/KanjiSvg'
 import { Glyph } from '../components/Glyph'
 import { radicalId } from '../learning/curriculum'
+import { ReportButton } from '../components/ReportButton'
 
 export function RadicalPage() {
   const { ch = '' } = useParams()
@@ -71,6 +72,7 @@ export function RadicalDetails({ r }: { r: Radical }) {
           })}
         </div>
       </section>
+      <ReportButton subject={`r:${r.ch}`} />
     </div>
   )
 }

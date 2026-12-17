@@ -294,3 +294,86 @@ describe('sync', () => {
     expect((await c.post('/api/v1/sync/push', { records: [] })).status).toBe(400)
   })
 })
+
+describe('reports', () => {
+  async function user(name = 'alice') {
+    const admin = await adminClient()
+    return { admin, c: (await registered(await makeInvite(admin), name)).c }
+  }
+  const report = { subject: 'k:日', kind: 'translation', message: 'Перевод неточный' }
+
+  it('requires a login and validates input', async () => {
+    expect((await new Client(env).post('/api/v1/reports', report)).status).toBe(401)
+    const { c } = await user()
+    expect((await c.post('/api/v1/reports', { ...report, kind: 'bogus' })).status).toBe(400)
+    expect((await c.post('/api/v1/reports', { ...report, message: 'x' })).status).toBe(400)
+    expect((await c.post('/api/v1/reports', { ...report, message: 'x'.repeat(1001) })).status).toBe(400)
+  })
+
+  it('lets the admin review and resolve reports', async () => {
+    const { admin, c } = await user()
+    expect((await c.post('/api/v1/reports', report)).status).toBe(200)
+    expect((await c.get('/api/v1/admin/reports')).status).toBe(403)
+    expect((await admin.get('/api/v1/admin/overview')).body.openReports).toBe(1)
+    const list = (await admin.get('/api/v1/admin/reports')).body.reports
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ username: 'alice', subject: 'k:日', kind: 'translation', status: 'open' })
+    expect((await admin.patch(`/api/v1/admin/reports/${list[0].id}`, { status: 'resolved' })).status).toBe(200)
+    expect((await admin.get('/api/v1/admin/reports')).body.reports).toHaveLength(0)
+    expect((await admin.get('/api/v1/admin/reports?status=resolved')).body.reports).toHaveLength(1)
+    expect((await admin.get('/api/v1/admin/overview')).body.openReports).toBe(0)
+    expect((await admin.del(`/api/v1/admin/reports/${list[0].id}`)).status).toBe(200)
+    expect((await admin.get('/api/v1/admin/reports?status=all')).body.reports).toHaveLength(0)
+  })
+
+  it('limits open reports per user', async () => {
+    const { c } = await user()
+    for (let i = 0; i < 30; i++) expect((await c.post('/api/v1/reports', report)).status).toBe(200)
+    expect((await c.post('/api/v1/reports', report)).status).toBe(429)
+  })
+})
+
+describe('account data', () => {
+  it('exports the data stored for the user', async () => {
+    const admin = await adminClient()
+    const { c } = await registered(await makeInvite(admin))
+    await c.post('/api/v1/sync/push', {
+      epoch: null,
+      records: [{ kind: 'card', key: 'k:日', data: { due: 1 }, updatedAt: 10 }],
+      logs: [{ uid: 'log-00001', ts: 5, data: { item: 'k:日' } }],
+    })
+    await c.post('/api/v1/reports', { subject: 'k:日', kind: 'other', message: 'Привет' })
+    const res = await c.get('/api/v1/auth/export')
+    expect(res.status).toBe(200)
+    expect(res.headers['content-disposition']).toContain('attachment')
+    expect(res.body.account.username).toBe('alice')
+    expect(res.body.progress.records).toHaveLength(1)
+    expect(res.body.progress.logs).toHaveLength(1)
+    expect(res.body.reports).toHaveLength(1)
+    expect((await new Client(env).get('/api/v1/auth/export')).status).toBe(401)
+  })
+
+  it('deletes the account with the password, together with the progress', async () => {
+    const admin = await adminClient()
+    const { c } = await registered(await makeInvite(admin))
+    await c.post('/api/v1/sync/push', { epoch: null, records: [{ kind: 'card', key: 'k:日', data: {}, updatedAt: 10 }], logs: [{ uid: 'log-00001', ts: 5, data: {} }] })
+    await c.post('/api/v1/reports', { subject: 'k:日', kind: 'other', message: 'Привет' })
+    expect((await c.post('/api/v1/auth/delete-account', { password: 'wrong-password' })).status).toBe(403)
+    expect((await c.get('/api/v1/auth/me')).body.user.username).toBe('alice')
+    expect((await c.post('/api/v1/auth/delete-account', { password: 'password-123' })).status).toBe(200)
+    expect((await c.get('/api/v1/auth/me')).body.user).toBeNull()
+    expect((await new Client(env).login('alice', 'password-123')).status).toBe(401)
+    expect(env.db.prepare('SELECT COUNT(*) AS n FROM records').get()).toEqual({ n: 0 })
+    expect(env.db.prepare('SELECT COUNT(*) AS n FROM logs').get()).toEqual({ n: 0 })
+    // the report stays for the admin, without the name
+    const reports = (await admin.get('/api/v1/admin/reports')).body.reports
+    expect(reports).toHaveLength(1)
+    expect(reports[0].username).toBe('(удалён)')
+  })
+
+  it('never deletes the admin account', async () => {
+    const admin = await adminClient()
+    expect((await admin.post('/api/v1/auth/delete-account', { password: 'admin-password-1' })).status).toBe(403)
+    expect((await admin.get('/api/v1/auth/me')).body.user.role).toBe('admin')
+  })
+})

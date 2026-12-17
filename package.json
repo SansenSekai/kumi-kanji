@@ -1,7 +1,7 @@
 {
   "name": "kumi-kanji",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,7 +17,8 @@
     "admin:create": "tsx server/cli.ts admin:create",
     "admin:reset": "tsx server/cli.ts admin:reset",
     "backup": "tsx server/cli.ts backup",
-    "test": "vitest run"
+    "test": "vitest run",
+    "icons": "tsx scripts/make-icons.ts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
@@ -26,6 +27,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "seek-bzip": "^2.0.0",
+    "sharp": "^0.35.6",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",

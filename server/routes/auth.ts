@@ -93,6 +93,44 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     return { ok: true }
   })
 
+  /** Everything the server stores about the signed in user. */
+  app.get('/export', { preHandler: requireUser }, async (req, reply) => {
+    const id = req.user!.id
+    const account = db.prepare('SELECT username, created_at FROM users WHERE id = ?').get(id) as { username: string; created_at: number }
+    const records = db.prepare('SELECT kind, key, data, updated_at FROM records WHERE user_id = ? ORDER BY kind, key').all(id) as {
+      kind: string
+      key: string
+      data: string
+      updated_at: number
+    }[]
+    const logs = db.prepare('SELECT uid, ts, data FROM logs WHERE user_id = ? ORDER BY ts').all(id) as { uid: string; ts: number; data: string }[]
+    const reports = db.prepare('SELECT subject, kind, message, status, created_at FROM reports WHERE user_id = ? ORDER BY created_at').all(id)
+    reply.header('Content-Disposition', 'attachment; filename="kumi-kanji-account.json"')
+    return {
+      format: 'kumi-kanji-account',
+      exportedAt: new Date().toISOString(),
+      account: { username: account.username, createdAt: account.created_at },
+      progress: {
+        records: records.map((r) => ({ kind: r.kind, key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })),
+        logs: logs.map((l) => ({ uid: l.uid, ts: l.ts, data: JSON.parse(l.data) })),
+      },
+      reports,
+    }
+  })
+
+  app.post('/delete-account', { preHandler: requireUser, config: strict }, async (req, reply) => {
+    const body = parse(z.object({ password: z.string().min(1).max(128) }), req.body)
+    if (req.user!.role === 'admin') throw new HttpError(403, 'admin_protected', 'Аккаунт администратора нельзя удалить')
+    const user = db.prepare('SELECT pass_hash FROM users WHERE id = ?').get(req.user!.id) as { pass_hash: string }
+    if (!(await verifyPassword(body.password, user.pass_hash))) throw new HttpError(403, 'invalid_credentials', 'Неверный пароль')
+    db.transaction(() => {
+      db.prepare("UPDATE reports SET username = '(удалён)' WHERE user_id = ?").run(req.user!.id)
+      db.prepare('DELETE FROM users WHERE id = ?').run(req.user!.id)
+    })()
+    reply.clearCookie(COOKIE, { path: '/' })
+    return { ok: true }
+  })
+
   app.post('/change-password', { preHandler: requireUser, config: strict }, async (req) => {
     const body = parse(changeBody, req.body)
     const user = db.prepare('SELECT pass_hash FROM users WHERE id = ?').get(req.user!.id) as { pass_hash: string }

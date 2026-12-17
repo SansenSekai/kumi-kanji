@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import type { AdminInvite, AdminOverview, AdminUser } from '../../shared/protocol'
+import { Link } from 'react-router-dom'
+import { REPORT_KIND_LABELS, type AdminInvite, type AdminOverview, type AdminReport, type AdminUser } from '../../shared/protocol'
 import { api } from '../auth/api'
 
 const fmtDate = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—')
@@ -29,23 +30,27 @@ export function AdminPage() {
   const [days, setDays] = useState<number | ''>(14)
   const [maxUsers, setMaxUsers] = useState<number | ''>('')
   const [copied, setCopied] = useState<number | null>(null)
+  const [reports, setReports] = useState<AdminReport[]>([])
+  const [showResolved, setShowResolved] = useState(false)
 
   const load = useCallback(async () => {
     try {
-      const [o, u, i] = await Promise.all([
+      const [o, u, i, r] = await Promise.all([
         api<AdminOverview>('GET', '/admin/overview'),
         api<{ users: AdminUser[] }>('GET', '/admin/users'),
         api<{ invites: AdminInvite[] }>('GET', '/admin/invites'),
+        api<{ reports: AdminReport[] }>('GET', `/admin/reports?status=${showResolved ? 'all' : 'open'}`),
       ])
       setOverview(o)
       setMaxUsers(o.maxUsers)
       setUsers(u.users)
       setInvites(i.invites)
+      setReports(r.reports)
       setError(null)
     } catch (e) {
       setError((e as Error).message)
     }
-  }, [])
+  }, [showResolved])
 
   useEffect(() => {
     void load()
@@ -88,8 +93,60 @@ export function AdminPage() {
         <Stat n={overview.activeWeek} label="активны за неделю" />
         <Stat n={overview.cards} label="карточек" />
         <Stat n={overview.logs} label="ответов" />
+        <Stat n={overview.openReports} label="сообщений об ошибках" />
       </div>
       <p className="muted small">Версия сервера {overview.version}</p>
+
+      <section>
+        <h2>Сообщения об ошибках</h2>
+        <label className="setting">
+          <span>Показывать и обработанные</span>
+          <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} />
+        </label>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>От</th>
+                <th>Где</th>
+                <th>Что не так</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {reports.map((r) => (
+                <tr key={r.id} className={r.status === 'resolved' ? 'muted' : ''}>
+                  <td>{fmtDate(r.createdAt)}</td>
+                  <td>{r.username}</td>
+                  <td>
+                    <ReportTarget subject={r.subject} />
+                  </td>
+                  <td className="wrap">
+                    <div className="small muted">{REPORT_KIND_LABELS[r.kind]}</div>
+                    <div className="report-text">{r.message}</div>
+                  </td>
+                  <td className="actions">
+                    <button className="btn small" onClick={() => run(() => api('PATCH', `/admin/reports/${r.id}`, { status: r.status === 'open' ? 'resolved' : 'open' }))}>
+                      {r.status === 'open' ? 'Готово' : 'Вернуть'}
+                    </button>
+                    <button className="btn small danger" onClick={() => run(() => api('DELETE', `/admin/reports/${r.id}`))}>
+                      Удалить
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {reports.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="muted">
+                    Сообщений нет.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <section>
         <h2>Регистрация</h2>
@@ -237,6 +294,19 @@ export function AdminPage() {
       </section>
     </div>
   )
+}
+
+function ReportTarget({ subject }: { subject: string }) {
+  const [type, ...rest] = subject.split(':')
+  const ch = rest.join(':')
+  if (type === 'k' || type === 'r') {
+    return (
+      <Link to={`/${type === 'k' ? 'kanji' : 'radical'}/${encodeURIComponent(ch)}`} className="jp">
+        {ch}
+      </Link>
+    )
+  }
+  return <>{subject}</>
 }
 
 function Stat({ n, label }: { n: number; label: string }) {

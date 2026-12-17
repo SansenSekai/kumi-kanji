@@ -90,5 +90,37 @@ export interface AdminOverview {
   logs: number
   registrationOpen: boolean
   maxUsers: number
+  openReports: number
   version: string
+}
+
+/* ---- error reports ---- */
+
+export const REPORT_KINDS = ['translation', 'reading', 'example', 'mnemonic', 'other'] as const
+export type ReportKind = (typeof REPORT_KINDS)[number]
+
+export const REPORT_KIND_LABELS: Record<ReportKind, string> = {
+  translation: 'Неверный перевод',
+  reading: 'Неверное чтение',
+  example: 'Ошибка в слове или примере',
+  mnemonic: 'Мнемоника или разбор на радикалы',
+  other: 'Другое',
+}
+
+export interface ReportRequest {
+  /** what the report is about, e.g. `k:日` or `r:亻` */
+  subject: string
+  kind: ReportKind
+  message: string
+}
+
+export interface AdminReport {
+  id: number
+  username: string
+  subject: string
+  kind: ReportKind
+  message: string
+  status: 'open' | 'resolved'
+  createdAt: number
+  resolvedAt: number | null
 }

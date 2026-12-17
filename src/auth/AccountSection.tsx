@@ -7,7 +7,7 @@ import { useAuth } from './AuthContext'
 const stateText = { idle: 'синхронизировано', syncing: 'синхронизация…', offline: 'нет соединения', error: 'ошибка' } as const
 
 export function AccountSection() {
-  const { user, logout, changePassword } = useAuth()
+  const { user, logout, changePassword, deleteAccount } = useAuth()
   const sync = useSyncStatus()
   const pending = useLiveQuery(async () => {
     const counts = await Promise.all([db.cards, db.logs, db.confusions, db.settings].map((t) => t.where('dirty').equals(1).count()))
@@ -28,6 +28,30 @@ export function AccountSection() {
       setChanging(false)
       setCurrent('')
       setNext('')
+    } catch (err) {
+      setMessage((err as Error).message)
+    }
+  }
+
+  const downloadData = async () => {
+    try {
+      const res = await fetch('/api/v1/auth/export', { credentials: 'same-origin' })
+      if (!res.ok) throw new Error(`Ошибка ${res.status}`)
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(await res.blob())
+      a.download = `kumi-kanji-account-${new Date().toISOString().slice(0, 10)}.json`
+      a.click()
+      URL.revokeObjectURL(a.href)
+    } catch (err) {
+      setMessage(err instanceof TypeError ? 'Нет соединения с сервером' : (err as Error).message)
+    }
+  }
+
+  const doDelete = async () => {
+    const password = prompt(`Удалить аккаунт «${user.username}» и весь прогресс на сервере и на этом устройстве? Это нельзя отменить.\n\nВведите пароль для подтверждения:`)
+    if (!password) return
+    try {
+      await deleteAccount(password)
     } catch (err) {
       setMessage((err as Error).message)
     }
@@ -64,6 +88,16 @@ export function AccountSection() {
         <button className="btn" onClick={doLogout}>
           Выйти
         </button>
+      </div>
+      <div className="row" style={{ marginTop: '0.5rem' }}>
+        <button className="btn small" onClick={downloadData}>
+          Скачать данные аккаунта
+        </button>
+        {user.role !== 'admin' && (
+          <button className="btn small danger" onClick={doDelete}>
+            Удалить аккаунт
+          </button>
+        )}
       </div>
       {changing && (
         <form onSubmit={submit} className="auth-form inline">

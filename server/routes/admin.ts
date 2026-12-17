@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
-import type { AdminInvite, AdminOverview, AdminUser } from '../../shared/protocol.ts'
+import type { AdminInvite, AdminOverview, AdminReport, AdminUser, ReportKind } from '../../shared/protocol.ts'
 import { setAppSetting } from '../db.ts'
 import { HttpError, parse, requireAdmin } from '../http.ts'
 import { formatInviteCode, generateInviteCode, hashPassword } from '../security.ts'
@@ -58,6 +58,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       logs: count('SELECT COUNT(*) AS n FROM logs'),
       registrationOpen: registrationOpen(db),
       maxUsers: maxUsers(db, config),
+      openReports: count("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
       version: config.version,
     }
   })
@@ -154,6 +155,48 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     const { id } = parse(idParams, req.params)
     const info = db.prepare('UPDATE invites SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ?').run(Date.now(), id)
     if (info.changes === 0) throw new HttpError(404, 'not_found', 'Приглашение не найдено')
+    return { ok: true }
+  })
+
+  app.get('/reports', async (req): Promise<{ reports: AdminReport[] }> => {
+    const { status } = parse(z.object({ status: z.enum(['open', 'resolved', 'all']).default('open') }), req.query)
+    const rows = db
+      .prepare(`SELECT * FROM reports ${status === 'all' ? '' : 'WHERE status = ?'} ORDER BY created_at DESC LIMIT 500`)
+      .all(...(status === 'all' ? [] : [status])) as {
+      id: number
+      username: string
+      subject: string
+      kind: ReportKind
+      message: string
+      status: 'open' | 'resolved'
+      created_at: number
+      resolved_at: number | null
+    }[]
+    return {
+      reports: rows.map((r) => ({
+        id: r.id,
+        username: r.username,
+        subject: r.subject,
+        kind: r.kind,
+        message: r.message,
+        status: r.status,
+        createdAt: r.created_at,
+        resolvedAt: r.resolved_at,
+      })),
+    }
+  })
+
+  app.patch('/reports/:id', async (req) => {
+    const { id } = parse(idParams, req.params)
+    const { status } = parse(z.object({ status: z.enum(['open', 'resolved']) }), req.body)
+    const info = db.prepare('UPDATE reports SET status = ?, resolved_at = ? WHERE id = ?').run(status, status === 'resolved' ? Date.now() : null, id)
+    if (info.changes === 0) throw new HttpError(404, 'not_found', 'Сообщение не найдено')
+    return { ok: true }
+  })
+
+  app.delete('/reports/:id', async (req) => {
+    const { id } = parse(idParams, req.params)
+    db.prepare('DELETE FROM reports WHERE id = ?').run(id)
     return { ok: true }
   })
 }

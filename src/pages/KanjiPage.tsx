@@ -8,6 +8,7 @@ import { Glyph } from '../components/Glyph'
 import { Furigana, Readings } from '../components/Furigana'
 import { TRAINERS, canBuild } from '../learning/exercises'
 import { kanjiId } from '../learning/curriculum'
+import { ReportButton } from '../components/ReportButton'
 
 export function KanjiPage() {
   const { ch = '' } = useParams()
@@ -145,6 +146,7 @@ export function KanjiDetails({ k, compact }: { k: Kanji; compact?: boolean }) {
           </div>
         </section>
       )}
+      {!compact && <ReportButton subject={`k:${k.ch}`} />}
     </div>
   )
 }

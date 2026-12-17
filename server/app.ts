@@ -13,6 +13,7 @@ import { COOKIE, SESSION_TTL, setSessionCookie } from './session.ts'
 import { authRoutes } from './routes/auth.ts'
 import { adminRoutes } from './routes/admin.ts'
 import { syncRoutes } from './routes/sync.ts'
+import { reportRoutes } from './routes/reports.ts'
 
 const REFRESH_AFTER = 10 * 60 * 1000
 
@@ -97,6 +98,7 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
 
   await app.register(authRoutes, { prefix: '/api/v1/auth' })
   await app.register(syncRoutes, { prefix: '/api/v1/sync' })
+  await app.register(reportRoutes, { prefix: '/api/v1/reports' })
   await app.register(adminRoutes, { prefix: '/api/v1/admin' })
 
   // --- static client ---

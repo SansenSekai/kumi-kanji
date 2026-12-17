@@ -42,6 +42,8 @@ docker compose up -d --build
 
 Миграции базы применяются автоматически при старте (перед этим рядом кладётся копия `app.sqlite.pre-vN.bak`). Откат: `git checkout <тег>` и повторная сборка. У пользователей появится плашка «Доступна новая версия». Версии и изменения: [CHANGELOG.md](CHANGELOG.md).
 
+Иконки приложения генерируются командой `npm run icons` (контур 組 из KanjiVG, CC BY-SA 3.0). CI (`.github/workflows/ci.yml`) проверяет типы, тесты и сборку, а по тегу `v*` публикует Docker-образ `ghcr.io/<owner>/<repo>`.
+
 ## Источники данных и лицензии
 
 - [KanjiVG](https://kanjivg.tagaini.net/) — контуры и компоненты, CC BY-SA 3.0

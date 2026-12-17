@@ -386,8 +386,18 @@ select { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px
 .table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 .table th, .table td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .table th { color: var(--muted); font-weight: 500; }
-.table td.actions { display: flex; gap: 0.35rem; justify-content: flex-end; }
+.table td.actions { text-align: right; }
+.table td.actions .btn + .btn { margin-left: 0.35rem; }
 .mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.04em; }
 .tag { font-size: 0.75rem; color: var(--accent); }
 .admin .setting { max-width: none; }
 @media (min-width: 721px) { .sync-badge { position: static; flex: none; margin-left: 0.4rem; } }
+
+.auth-form textarea, .auth-form select {
+  font: inherit; font-size: 1rem; padding: 0.55rem 0.7rem; border-radius: 10px; color: var(--text);
+  border: 1px solid var(--line); background: var(--surface); min-width: 0; resize: vertical;
+}
+.auth-form textarea:focus, .auth-form select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.report-form { margin-top: 1rem; max-width: 460px; }
+.report-text { white-space: pre-wrap; max-width: 36rem; }
+.table td.wrap { white-space: normal; }
