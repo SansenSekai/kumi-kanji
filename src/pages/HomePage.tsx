@@ -23,6 +23,7 @@ export function HomePage() {
   const kanjiLearned = store.kanji.filter((k) => learned.has(`k:${k.ch}`))
   const n5 = store.kanji.filter((k) => k.jlpt === 5)
   const n4 = store.kanji.filter((k) => k.jlpt === 4)
+  const n3 = store.kanji.filter((k) => k.jlpt === 3)
 
   return (
     <div className="home">
@@ -47,6 +48,7 @@ export function HomePage() {
         <h2>Прогресс</h2>
         <Progress label="N5" done={n5.filter((k) => learned.has(`k:${k.ch}`)).length} total={n5.length} />
         <Progress label="N4" done={n4.filter((k) => learned.has(`k:${k.ch}`)).length} total={n4.length} />
+        <Progress label="N3" done={n3.filter((k) => learned.has(`k:${k.ch}`)).length} total={n3.length} />
         <Progress label="Радикалы" done={store.radicals.filter((r) => learned.has(`r:${r.ch}`)).length} total={store.radicals.length} />
       </section>
 

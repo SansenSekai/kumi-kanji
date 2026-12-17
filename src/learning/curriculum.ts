@@ -7,13 +7,13 @@ export const radicalId = (ch: string): ItemId => `r:${ch}`
 export const parseId = (id: ItemId) => ({ type: id[0] as 'k' | 'r', ch: id.slice(2) })
 
 /**
- * Global learning order: N5 before N4, more frequent first, and every component
- * (radical or simpler kanji) placed right before the first kanji that needs it.
+ * Global learning order: the textbook order of the kanji list (data/order.json, N5 → N4 → N3),
+ * and every component (radical or simpler kanji) placed right before the first kanji that needs it.
  */
 export function learningOrder(store: Store): ItemId[] {
   const order: ItemId[] = []
   const seen = new Set<string>()
-  const sorted = [...store.kanji].sort((a, b) => b.jlpt - a.jlpt || (a.freq ?? 9999) - (b.freq ?? 9999))
+  const sorted = store.kanji // already in textbook order
 
   const visitKanji = (k: Kanji) => {
     if (seen.has(k.ch)) return

@@ -13,10 +13,11 @@ const read = (f: string) => readFileSync(join(RAW, f), 'utf8')
 const json = (f: string) => JSON.parse(read(f))
 
 // ---------- kanji list ----------
+// The set and its learning order come from the textbooks (data/order.json); `level` is the book's level.
 const kanjiData = json('kanji-data.json') as Record<string, { jlpt_new: number | null; freq: number | null }>
-const setList = Object.entries(kanjiData)
-  .filter(([, v]) => v.jlpt_new === 5 || v.jlpt_new === 4)
-  .map(([ch, v]) => ({ ch, jlpt: v.jlpt_new as 5 | 4, freq: v.freq }))
+const orderGroups = JSON.parse(readFileSync(join(ROOT, 'data', 'order.json'), 'utf8')) as { level: 5 | 4 | 3; title: string; kanji: string }[]
+const setList = orderGroups.flatMap((g) => [...g.kanji].map((ch) => ({ ch, jlpt: g.level, freq: kanjiData[ch]?.freq ?? null })))
+if (new Set(setList.map((k) => k.ch)).size !== setList.length) throw new Error('duplicate kanji in data/order.json')
 const inSet = new Set(setList.map((k) => k.ch))
 
 interface KdChar {
@@ -136,7 +137,7 @@ function russianFor(text: string, reading: string): string {
 
 const words: Word[] = []
 const wordKey = new Set<string>()
-function addWord(text: string, reading: string, en: string, jlpt: 5 | 4 | null): Word | undefined {
+function addWord(text: string, reading: string, en: string, jlpt: 5 | 4 | 3 | null): Word | undefined {
   const tidy = (s: string) => s.replace(/[～〜]/g, '').replace(/[(（][^)）]*[)）]/g, '').replace(/\s+/g, '')
   text = tidy(text)
   reading = tidy(reading)
@@ -160,7 +161,7 @@ function addWord(text: string, reading: string, en: string, jlpt: 5 | 4 | null):
   return w
 }
 
-for (const [file, lvl] of [['vocab-n5.csv', 5], ['vocab-n4.csv', 4]] as const) {
+for (const [file, lvl] of [['vocab-n5.csv', 5], ['vocab-n4.csv', 4], ['vocab-n3.csv', 3]] as const) {
   for (const [expr, reading, meaning] of parseCsv(read(file)).slice(1)) {
     if (!expr) continue
     const text = expr.split(/;\s*/)[0]

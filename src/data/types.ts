@@ -26,7 +26,8 @@ export interface Part {
 
 export interface Kanji {
   ch: string
-  jlpt: 5 | 4
+  /** level of the textbook the kanji is taught in (5 = N5, 4 = N4, 3 = N3) */
+  jlpt: 5 | 4 | 3
   freq: number | null
   meanings: string[]
   meaningsEn: string[]
@@ -63,7 +64,7 @@ export interface Word {
   segs: Seg[]
   meaning: string
   meaningEn: string
-  jlpt: 5 | 4 | null
+  jlpt: 5 | 4 | 3 | null
   kanji: string[]
 }
 

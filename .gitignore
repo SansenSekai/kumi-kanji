@@ -32,3 +32,6 @@ data/build
 storage
 backups
 .env
+
+# исходные учебники (защищены авторским правом)
+kanji sources/

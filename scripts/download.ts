@@ -52,7 +52,7 @@ async function jmdictAsset(assets: { name: string; browser_download_url: string 
 
 async function main() {
   await file('kanji-data.json', 'https://raw.githubusercontent.com/davidluzgouveia/kanji-data/master/kanji.json')
-  for (const n of ['n5', 'n4']) {
+  for (const n of ['n5', 'n4', 'n3']) {
     await file(`vocab-${n}.csv`, `https://raw.githubusercontent.com/jamsinclair/open-anki-jlpt-decks/main/src/${n}.csv`)
   }
 
@@ -67,11 +67,11 @@ async function main() {
   await file('tatoeba-rus.tsv', `${T}/rus/rus_sentences.tsv.bz2`, bunzip)
   await file('tatoeba-jpn-rus.tsv', `${T}/jpn/jpn-rus_links.tsv.bz2`, bunzip)
 
-  // KanjiVG: one SVG per N5/N4 kanji plus every component referenced inside them.
-  const kd = JSON.parse(readFileSync(join(RAW, 'kanji-data.json'), 'utf8')) as Record<string, { jlpt_new: number | null }>
+  // KanjiVG: one SVG per kanji of the set (data/order.json) plus every component referenced inside them.
+  const order = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'data', 'order.json'), 'utf8')) as { kanji: string }[]
   const vgDir = join(RAW, 'kanjivg')
   mkdirSync(vgDir, { recursive: true })
-  const queue = Object.entries(kd).filter(([, v]) => v.jlpt_new === 5 || v.jlpt_new === 4).map(([k]) => k)
+  const queue = order.flatMap((g) => [...g.kanji])
   const seen = new Set<string>()
   const fetchVg = async (ch: string) => {
     const hex = ch.codePointAt(0)!.toString(16).padStart(5, '0')
