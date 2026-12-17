@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useStore } from '../data/store'
+import type { ItemId } from '../db/db'
+import { nextLessonItems, parseId } from '../learning/curriculum'
+import { learn, learnedIds } from '../learning/srs'
+import { useSettings } from '../learning/settings'
+import { Session, type SessionItem } from '../components/Session'
+import { KanjiDetails } from './KanjiPage'
+import { RadicalDetails } from './RadicalPage'
+import { Glyph } from '../components/Glyph'
+
+type Stage = 'intro' | 'quiz' | 'done'
+
+export function LessonPage() {
+  const store = useStore()
+  const { lessonSize } = useSettings()
+  const [items, setItems] = useState<ItemId[] | null>(null)
+  const [stage, setStage] = useState<Stage>('intro')
+  const [idx, setIdx] = useState(0)
+  const [round, setRound] = useState(0)
+
+  useEffect(() => {
+    learnedIds().then((learned) => {
+      setItems(nextLessonItems(store, learned, lessonSize))
+      setStage('intro')
+      setIdx(0)
+    })
+  }, [store, lessonSize, round])
+
+  if (!items) return <div className="loading">…</div>
+  if (!items.length) {
+    return (
+      <div className="empty">
+        <h2>Все кандзи N5–N4 пройдены!</h2>
+        <p>
+          Продолжайте <Link to="/review">повторение</Link> и <Link to="/practice">тренажёры</Link>.
+        </p>
+      </div>
+    )
+  }
+
+  if (stage === 'intro') {
+    const id = items[idx]
+    const { type, ch } = parseId(id)
+    const next = () => {
+      if (idx + 1 < items.length) {
+        setIdx(idx + 1)
+        window.scrollTo(0, 0)
+      } else setStage('quiz')
+    }
+    return (
+      <div className="lesson">
+        <div className="lesson-steps">
+          {items.map((it, i) => (
+            <button key={it} className={`step ${i === idx ? 'active' : ''} ${i < idx ? 'seen' : ''}`} onClick={() => setIdx(i)}>
+              <Glyph ch={parseId(it).ch} className="glyph-sm" />
+            </button>
+          ))}
+        </div>
+        <div className="lesson-kind">{type === 'r' ? 'Новый радикал' : 'Новый кандзи'}</div>
+        {type === 'r' ? <RadicalDetails key={id} r={store.radicalBy.get(ch)!} /> : <KanjiDetails key={id} k={store.kanjiBy.get(ch)!} compact />}
+        <div className="lesson-nav">
+          {idx > 0 && (
+            <button className="btn" onClick={() => setIdx(idx - 1)}>
+              Назад
+            </button>
+          )}
+          <button className="btn primary" onClick={next}>
+            {idx + 1 < items.length ? 'Дальше' : 'Проверить себя'}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // quiz: a radical is drawn inside a kanji, a kanji is assembled from its parts when possible
+  const quiz: SessionItem[] = items.map((id) => {
+    const { type, ch } = parseId(id)
+    if (type === 'r') return { id }
+    const k = store.kanjiBy.get(ch)!
+    return { id, kind: k.parts.length >= 2 ? 'assemble' : 'stroke' }
+  })
+
+  return (
+    <div className="lesson">
+      <Session
+        key={items.join()}
+        items={quiz}
+        mode="lesson"
+        onFinish={async (results) => {
+          for (const id of items) await learn(id, results.get(id) ?? { correct: true, mistakes: 0, hinted: false })
+          setStage('done')
+        }}
+        summaryActions={
+          <div className="row center">
+            <button className="btn primary" onClick={() => setRound((r) => r + 1)} disabled={stage !== 'done'}>
+              Следующий урок
+            </button>
+            <Link to="/" className="btn">
+              На главную
+            </Link>
+          </div>
+        }
+      />
+    </div>
+  )
+}
