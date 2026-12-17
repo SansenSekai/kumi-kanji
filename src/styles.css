@@ -351,3 +351,43 @@ select { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); max-width: 420px; }
 .credits { margin-top: 2rem; }
 .practice-menu .cards { margin-top: 1rem; }
+
+.update-banner {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 4.5rem; z-index: 50;
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.9rem;
+  background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+}
+
+/* ---- accounts, sync, admin ---- */
+.auth { max-width: 380px; margin: 0 auto; padding: 3rem 1rem; text-align: center; }
+.auth-brand { font-size: 4rem; color: var(--accent); line-height: 1; }
+.auth h1 { margin: 0.25rem 0; }
+.auth .tabs { justify-content: center; }
+.auth-form { display: flex; flex-direction: column; gap: 0.8rem; text-align: left; margin-top: 1rem; }
+.auth-form.inline { max-width: 340px; margin-top: 0.8rem; }
+.auth-form label, .invite-form label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; color: var(--muted); }
+.auth-form input, .invite-form input, .admin input[type=number] {
+  font: inherit; font-size: 1rem; padding: 0.55rem 0.7rem; border-radius: 10px; color: var(--text);
+  border: 1px solid var(--line); background: var(--surface); min-width: 0;
+}
+.auth-form input:focus, .invite-form input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.form-error { color: var(--bad); margin: 0; }
+.sync-badge {
+  position: fixed; top: 0.5rem; right: 0.6rem; z-index: 40; width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; font: inherit; line-height: 1;
+}
+.sync-badge.syncing { color: var(--accent); animation: pulse 0.8s infinite alternate; }
+.sync-badge.error { color: var(--bad); border-color: var(--bad); }
+.sync-badge.offline { color: var(--muted); opacity: 0.7; }
+.invite-form { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; margin-bottom: 1rem; }
+.invite-form input[type=number] { width: 7rem; }
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.table th, .table td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.table th { color: var(--muted); font-weight: 500; }
+.table td.actions { display: flex; gap: 0.35rem; justify-content: flex-end; }
+.mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.04em; }
+.tag { font-size: 0.75rem; color: var(--accent); }
+.admin .setting { max-width: none; }
+@media (min-width: 721px) { .sync-badge { position: static; flex: none; margin-left: 0.4rem; } }

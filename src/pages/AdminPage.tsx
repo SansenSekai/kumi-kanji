@@ -1,0 +1,249 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import type { AdminInvite, AdminOverview, AdminUser } from '../../shared/protocol'
+import { api } from '../auth/api'
+
+const fmtDate = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—')
+const fmtAgo = (ms: number | null) => {
+  if (!ms) return 'никогда'
+  const min = Math.round((Date.now() - ms) / 60000)
+  if (min < 2) return 'только что'
+  if (min < 60) return `${min} мин назад`
+  if (min < 60 * 24) return `${Math.round(min / 60)} ч назад`
+  return `${Math.round(min / 60 / 24)} дн назад`
+}
+
+function inviteStatus(i: AdminInvite): string {
+  if (i.revokedAt) return 'отозван'
+  if (i.usedCount >= i.maxUses) return 'использован'
+  if (i.expiresAt && i.expiresAt < Date.now()) return 'истёк'
+  return 'действует'
+}
+
+export function AdminPage() {
+  const [overview, setOverview] = useState<AdminOverview | null>(null)
+  const [users, setUsers] = useState<AdminUser[]>([])
+  const [invites, setInvites] = useState<AdminInvite[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState('')
+  const [maxUses, setMaxUses] = useState(1)
+  const [days, setDays] = useState<number | ''>(14)
+  const [maxUsers, setMaxUsers] = useState<number | ''>('')
+  const [copied, setCopied] = useState<number | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const [o, u, i] = await Promise.all([
+        api<AdminOverview>('GET', '/admin/overview'),
+        api<{ users: AdminUser[] }>('GET', '/admin/users'),
+        api<{ invites: AdminInvite[] }>('GET', '/admin/invites'),
+      ])
+      setOverview(o)
+      setMaxUsers(o.maxUsers)
+      setUsers(u.users)
+      setInvites(i.invites)
+      setError(null)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const run = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn()
+      await load()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const createInvite = (e: FormEvent) => {
+    e.preventDefault()
+    return run(() => api('POST', '/admin/invites', { note, maxUses, expiresInDays: days === '' ? null : days }).then(() => setNote('')))
+  }
+
+  const link = (i: AdminInvite) => `${location.origin}${location.pathname}#/register?code=${i.code}`
+  const copy = async (i: AdminInvite) => {
+    try {
+      await navigator.clipboard.writeText(link(i))
+      setCopied(i.id)
+      setTimeout(() => setCopied(null), 1500)
+    } catch {
+      prompt('Скопируйте ссылку-приглашение:', link(i))
+    }
+  }
+
+  if (!overview) return <div className="loading">{error ?? '…'}</div>
+
+  return (
+    <div className="admin">
+      <h1>Администрирование</h1>
+      {error && <p className="form-error">{error}</p>}
+
+      <div className="stat-cards">
+        <Stat n={overview.users} label="пользователей" />
+        <Stat n={overview.activeWeek} label="активны за неделю" />
+        <Stat n={overview.cards} label="карточек" />
+        <Stat n={overview.logs} label="ответов" />
+      </div>
+      <p className="muted small">Версия сервера {overview.version}</p>
+
+      <section>
+        <h2>Регистрация</h2>
+        <label className="setting">
+          <span>Регистрация по приглашениям открыта</span>
+          <input type="checkbox" checked={overview.registrationOpen} onChange={(e) => run(() => api('PUT', '/admin/settings', { registrationOpen: e.target.checked }))} />
+        </label>
+        <label className="setting">
+          <span>Максимум пользователей (включая администратора)</span>
+          <span className="row">
+            <input type="number" min={1} value={maxUsers} onChange={(e) => setMaxUsers(e.target.value === '' ? '' : Number(e.target.value))} style={{ width: '6rem' }} />
+            <button className="btn" disabled={maxUsers === '' || maxUsers === overview.maxUsers} onClick={() => run(() => api('PUT', '/admin/settings', { maxUsers }))}>
+              Сохранить
+            </button>
+          </span>
+        </label>
+      </section>
+
+      <section>
+        <h2>Приглашения</h2>
+        <form className="invite-form" onSubmit={createInvite}>
+          <label>
+            Заметка
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={100} placeholder="для кого" />
+          </label>
+          <label>
+            Использований
+            <input type="number" min={1} max={1000} value={maxUses} onChange={(e) => setMaxUses(Number(e.target.value))} />
+          </label>
+          <label>
+            Срок, дней
+            <input type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value === '' ? '' : Number(e.target.value))} placeholder="без срока" />
+          </label>
+          <button className="btn primary">Создать код</button>
+        </form>
+
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Код</th>
+                <th>Заметка</th>
+                <th>Использован</th>
+                <th>До</th>
+                <th>Статус</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {invites.map((i) => {
+                const status = inviteStatus(i)
+                return (
+                  <tr key={i.id} className={status === 'действует' ? '' : 'muted'}>
+                    <td className="mono">{i.code}</td>
+                    <td>{i.note}</td>
+                    <td>
+                      {i.usedCount} / {i.maxUses}
+                    </td>
+                    <td>{fmtDate(i.expiresAt)}</td>
+                    <td>{status}</td>
+                    <td className="actions">
+                      {status === 'действует' && (
+                        <>
+                          <button className="btn small" onClick={() => copy(i)}>
+                            {copied === i.id ? 'Скопировано' : 'Ссылка'}
+                          </button>
+                          <button className="btn small danger" onClick={() => run(() => api('DELETE', `/admin/invites/${i.id}`))}>
+                            Отозвать
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+              {invites.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="muted">
+                    Приглашений пока нет.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2>Пользователи</h2>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Имя</th>
+                <th>Регистрация</th>
+                <th>Был(а)</th>
+                <th>Карточек</th>
+                <th>Ответов</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id} className={u.disabledAt ? 'muted' : ''}>
+                  <td>
+                    {u.username}
+                    {u.role === 'admin' && <span className="tag"> админ</span>}
+                    {u.disabledAt && <span className="tag"> заблокирован</span>}
+                  </td>
+                  <td>{fmtDate(u.createdAt)}</td>
+                  <td>{fmtAgo(u.lastSeenAt)}</td>
+                  <td>{u.cards}</td>
+                  <td>{u.logs}</td>
+                  <td className="actions">
+                    {u.role !== 'admin' && (
+                      <>
+                        <button className="btn small" onClick={() => run(() => api('PATCH', `/admin/users/${u.id}`, { disabled: !u.disabledAt }))}>
+                          {u.disabledAt ? 'Разблокировать' : 'Заблокировать'}
+                        </button>
+                        <button
+                          className="btn small"
+                          onClick={() => {
+                            const password = prompt(`Новый пароль для «${u.username}» (от 8 символов):`)
+                            if (password) void run(() => api('PATCH', `/admin/users/${u.id}`, { password }))
+                          }}
+                        >
+                          Пароль
+                        </button>
+                        <button
+                          className="btn small danger"
+                          onClick={() => {
+                            if (confirm(`Удалить «${u.username}» вместе с прогрессом? Это нельзя отменить.`)) void run(() => api('DELETE', `/admin/users/${u.id}`))
+                          }}
+                        >
+                          Удалить
+                        </button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function Stat({ n, label }: { n: number; label: string }) {
+  return (
+    <div className="stat">
+      <div className="stat-n">{n}</div>
+      <div className="stat-label">{label}</div>
+    </div>
+  )
+}

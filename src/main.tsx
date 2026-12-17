@@ -1,11 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { registerSW } from 'virtual:pwa-register'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
+import { initUpdates } from './update.ts'
 import './styles.css'
 
-registerSW({ immediate: true })
+initUpdates()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

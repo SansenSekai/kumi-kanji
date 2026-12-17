@@ -7,6 +7,7 @@ import { useStore } from '../data/store'
 import { exportProgress, importProgress, resetProgress } from '../db/backup'
 import { updateSettings, useSettings } from '../learning/settings'
 import { TRAINERS } from '../learning/exercises'
+import { AccountSection } from '../auth/AccountSection'
 
 const kindTitle = (k: ExerciseKind) => (k === 'lesson' ? 'Проверка в уроке' : TRAINERS.find((t) => t.kind === k)?.title)
 
@@ -135,9 +136,11 @@ export function StatsPage() {
         </label>
       </section>
 
+      <AccountSection />
+
       <section>
         <h2>Данные</h2>
-        <p className="muted small">Прогресс хранится только в этом браузере. Чтобы перенести его на другое устройство, сохраните файл и загрузите его там.</p>
+        <p className="muted small">Прогресс сохраняется в вашем аккаунте и синхронизируется между устройствами. Файл можно использовать как резервную копию; загрузка файла заменяет прогресс везде.</p>
         <div className="row">
           <button className="btn" onClick={doExport}>
             Сохранить прогресс в файл
@@ -149,9 +152,13 @@ export function StatsPage() {
           <button
             className="btn danger"
             onClick={async () => {
-              if (confirm('Удалить весь прогресс? Это нельзя отменить.')) {
-                await resetProgress()
-                setMessage('Прогресс сброшен.')
+              if (confirm('Удалить весь прогресс (и на сервере, и на всех устройствах)? Это нельзя отменить.')) {
+                try {
+                  await resetProgress()
+                  setMessage('Прогресс сброшен.')
+                } catch (e) {
+                  setMessage(`Ошибка: ${(e as Error).message}`)
+                }
               }
             }}
           >
@@ -162,6 +169,7 @@ export function StatsPage() {
       </section>
 
       <footer className="credits muted small">
+        Куми-Кандзи v{__APP_VERSION__}. 
         Данные: <a href="https://kanjivg.tagaini.net">KanjiVG</a> (CC BY-SA 3.0), KANJIDIC2, JMdict и KRADFILE (
         <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG</a>, CC BY-SA 4.0), предложения <a href="https://tatoeba.org">Tatoeba</a> (CC BY 2.0 FR), списки JLPT{' '}
         <a href="https://github.com/davidluzgouveia/kanji-data">kanji-data</a> и <a href="https://github.com/jamsinclair/open-anki-jlpt-decks">open-anki-jlpt-decks</a>.

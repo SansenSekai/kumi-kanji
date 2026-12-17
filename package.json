@@ -1,35 +1,49 @@
 {
   "name": "kumi-kanji",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc && tsc -p scripts",
+    "typecheck": "tsc && tsc -p scripts && tsc -p server",
     "data:download": "tsx scripts/download.ts",
     "data:build": "tsx scripts/build-data.ts",
     "data:translate": "tsx scripts/translate.ts",
-    "data": "npm run data:download && npm run data:build && npm run data:translate"
+    "data": "npm run data:download && npm run data:build && npm run data:translate",
+    "dev:server": "tsx watch server/index.ts",
+    "start": "tsx server/index.ts",
+    "admin:create": "tsx server/cli.ts admin:create",
+    "admin:reset": "tsx server/cli.ts admin:reset",
+    "backup": "tsx server/cli.ts backup",
+    "test": "vitest run"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "seek-bzip": "^2.0.0",
-    "tsx": "^4.23.15",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "better-sqlite3": "^12.11.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
+    "fastify": "^5.12.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "ts-fsrs": "^5.4.2"
+    "ts-fsrs": "^5.4.2",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
   }
 }

@@ -1,0 +1,94 @@
+/** Types shared by the browser client and the server. */
+
+export const PROTOCOL_VERSION = 1
+
+export type Role = 'user' | 'admin'
+
+export interface PublicUser {
+  id: number
+  username: string
+  role: Role
+}
+
+export type RecordKind = 'card' | 'confusion' | 'setting'
+
+/** A mutable synced row (card, confusion, setting). Last write wins by `updatedAt`. */
+export interface SyncRecord {
+  kind: RecordKind
+  key: string
+  data: unknown
+  updatedAt: number
+}
+
+/** An append-only answer log entry, identified by a client generated uid. */
+export interface SyncLog {
+  uid: string
+  ts: number
+  data: unknown
+}
+
+export interface PushRequest {
+  epoch: number | null
+  records: SyncRecord[]
+  logs: SyncLog[]
+}
+
+export interface PushResponse {
+  epoch: number
+  rev: number
+}
+
+export interface PullResponse {
+  epoch: number
+  /** the server's latest revision */
+  rev: number
+  /** pass as `since` to get the next page */
+  cursor: number
+  more: boolean
+  records: SyncRecord[]
+  logs: SyncLog[]
+}
+
+export interface ReplaceRequest {
+  records: SyncRecord[]
+  logs: SyncLog[]
+}
+
+export interface ApiError {
+  error: string
+  message: string
+}
+
+/* ---- admin ---- */
+
+export interface AdminUser {
+  id: number
+  username: string
+  role: Role
+  createdAt: number
+  lastSeenAt: number | null
+  disabledAt: number | null
+  cards: number
+  logs: number
+}
+
+export interface AdminInvite {
+  id: number
+  code: string
+  note: string
+  maxUses: number
+  usedCount: number
+  expiresAt: number | null
+  revokedAt: number | null
+  createdAt: number
+}
+
+export interface AdminOverview {
+  users: number
+  activeWeek: number
+  cards: number
+  logs: number
+  registrationOpen: boolean
+  maxUsers: number
+  version: string
+}

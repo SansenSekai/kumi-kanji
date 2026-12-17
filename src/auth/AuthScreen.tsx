@@ -1,0 +1,87 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { NetworkError } from './api'
+import { useAuth } from './AuthContext'
+
+export function AuthScreen() {
+  const { login, register } = useAuth()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const initialCode = params.get('code') ?? ''
+  const mode: 'login' | 'register' = pathname === '/register' || initialCode ? 'register' : 'login'
+
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState(initialCode)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  // opening an invite link while this screen is already shown only changes the URL
+  useEffect(() => {
+    if (initialCode) setCode(initialCode)
+  }, [initialCode])
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setBusy(true)
+    try {
+      if (mode === 'login') await login(username, password)
+      else await register(username, password, code)
+      navigate('/', { replace: true })
+    } catch (err) {
+      if (err instanceof NetworkError) setError('Нет соединения с сервером. Для входа нужен интернет.')
+      else setError(err instanceof Error ? err.message : 'Не удалось выполнить запрос')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="auth">
+      <div className="auth-brand jp">組</div>
+      <h1>Куми-Кандзи</h1>
+      <p className="muted">Кандзи N5–N4: радикалы, слова и тренажёры</p>
+
+      <div className="tabs">
+        <button type="button" className={`tab ${mode === 'login' ? 'active' : ''}`} onClick={() => navigate('/login')}>
+          Вход
+        </button>
+        <button type="button" className={`tab ${mode === 'register' ? 'active' : ''}`} onClick={() => navigate('/register')}>
+          Регистрация
+        </button>
+      </div>
+
+      <form onSubmit={submit} className="auth-form">
+        {mode === 'register' && (
+          <label>
+            Код приглашения
+            <input value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="XXXXX-XXXXX" required />
+          </label>
+        )}
+        <label>
+          Имя пользователя
+          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required minLength={mode === 'register' ? 3 : 1} maxLength={64} />
+        </label>
+        <label>
+          Пароль
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            required
+            minLength={mode === 'register' ? 8 : 1}
+            maxLength={128}
+          />
+        </label>
+        {mode === 'register' && <p className="muted small">Имя: 3–32 символа (буквы, цифры, _ . -). Пароль: от 8 символов.</p>}
+        {error && <p className="form-error">{error}</p>}
+        <button className="btn primary" disabled={busy}>
+          {busy ? '…' : mode === 'login' ? 'Войти' : 'Создать аккаунт'}
+        </button>
+      </form>
+    </div>
+  )
+}

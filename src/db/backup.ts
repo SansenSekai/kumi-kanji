@@ -1,40 +1,75 @@
-import { db, type CardRow } from './db'
+import { db, type CardRow, type ConfusionRow, type LogRow, type SettingRow } from './db'
+import { syncTransaction } from './db'
+import { cardToRecord, confusionToRecord, logToSync, settingToRecord } from '../sync/model'
+import { NetworkError } from '../auth/api'
+import { replaceOnServer } from '../sync/engine'
 
 const FORMAT = 'kanji-progress'
+
+type Stripped<T> = Omit<T, 'dirty' | 'updatedAt'>
+
+function strip<T extends { dirty?: unknown; updatedAt?: unknown }>(row: T): Stripped<T> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { dirty, updatedAt, ...rest } = row
+  return rest
+}
 
 export async function exportProgress(): Promise<Blob> {
   const data = {
     format: FORMAT,
     version: 1,
     exportedAt: new Date().toISOString(),
-    cards: await db.cards.toArray(),
-    logs: await db.logs.toArray(),
-    confusions: await db.confusions.toArray(),
-    settings: await db.settings.toArray(),
+    cards: (await db.cards.toArray()).map(strip),
+    logs: (await db.logs.toArray()).map(strip),
+    confusions: (await db.confusions.toArray()).map(strip),
+    settings: (await db.settings.toArray()).map(strip),
   }
   return new Blob([JSON.stringify(data)], { type: 'application/json' })
 }
 
-/** Replaces all progress with the contents of an exported file. */
+/** Replaces all progress (on this device and on the server) with the contents of an exported file. */
 export async function importProgress(file: File) {
   const data = JSON.parse(await file.text())
   if (data.format !== FORMAT) throw new Error('Это не файл прогресса этого приложения')
+  const now = Date.now()
   const cards: CardRow[] = data.cards.map((c: CardRow) => ({
     ...c,
     due: new Date(c.due),
     last_review: c.last_review ? new Date(c.last_review) : undefined,
+    updatedAt: now,
+    dirty: 0,
   }))
-  await db.transaction('rw', [db.cards, db.logs, db.confusions, db.settings], async () => {
+  const logs: LogRow[] = data.logs.map((l: LogRow) => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { id, ...rest } = l
+    return { ...rest, uid: l.uid ?? crypto.randomUUID(), updatedAt: l.ts, dirty: 0 }
+  })
+  const confusions: ConfusionRow[] = data.confusions.map((c: ConfusionRow) => ({ ...c, updatedAt: now, dirty: 0 }))
+  const settings: SettingRow[] = data.settings.map((s: SettingRow) => ({ ...s, updatedAt: now, dirty: 0 }))
+
+  await replaceServer([...cards.map(cardToRecord), ...confusions.map(confusionToRecord), ...settings.map(settingToRecord)], logs.map(logToSync))
+  await syncTransaction(async () => {
     await Promise.all([db.cards.clear(), db.logs.clear(), db.confusions.clear(), db.settings.clear()])
     await db.cards.bulkPut(cards)
-    await db.logs.bulkPut(data.logs)
-    await db.confusions.bulkPut(data.confusions)
-    await db.settings.bulkPut(data.settings)
+    await db.logs.bulkAdd(logs)
+    await db.confusions.bulkPut(confusions)
+    await db.settings.bulkPut(settings)
   })
 }
 
 export async function resetProgress() {
-  await db.transaction('rw', [db.cards, db.logs, db.confusions], async () => {
+  const settings = await db.settings.toArray()
+  await replaceServer(settings.map(settingToRecord), [])
+  await syncTransaction(async () => {
     await Promise.all([db.cards.clear(), db.logs.clear(), db.confusions.clear()])
   })
+}
+
+async function replaceServer(...args: Parameters<typeof replaceOnServer>) {
+  try {
+    await replaceOnServer(...args)
+  } catch (e) {
+    if (e instanceof NetworkError) throw new Error('Нужно подключение к серверу: прогресс хранится в аккаунте')
+    throw e
+  }
 }

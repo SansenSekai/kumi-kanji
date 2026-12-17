@@ -27,3 +27,8 @@ data/build
 *.njsproj
 *.sln
 *.sw?
+
+# server state
+storage
+backups
+.env

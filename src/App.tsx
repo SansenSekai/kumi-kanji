@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { loadStore, StoreContext, type Store } from './data/store'
 import { useDueCount } from './data/hooks'
@@ -10,8 +10,22 @@ import { KanjiPage } from './pages/KanjiPage'
 import { RadicalPage } from './pages/RadicalPage'
 import { BrowsePage } from './pages/BrowsePage'
 import { StatsPage } from './pages/StatsPage'
+import { applyUpdate, useUpdateAvailable } from './update'
+import { AuthProvider, useAuth } from './auth/AuthContext'
+import { AuthScreen } from './auth/AuthScreen'
+import { AdminPage } from './pages/AdminPage'
+import { syncNow, useSyncStatus } from './sync/engine'
 
 export default function App() {
+  return (
+    <AuthProvider>
+      <Root />
+    </AuthProvider>
+  )
+}
+
+function Root() {
+  const { status, user } = useAuth()
   const [store, setStore] = useState<Store | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -20,29 +34,64 @@ export default function App() {
   }, [])
 
   if (error) return <div className="empty">{error}</div>
-  if (!store) return <div className="loading splash jp">漢</div>
+  if (!store || status === 'loading') return <div className="loading splash jp">漢</div>
 
   return (
     <StoreContext.Provider value={store}>
       <HashRouter>
         <ScrollToTop />
-        <Nav />
-        <main>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/lessons" element={<LessonPage />} />
-            <Route path="/review" element={<ReviewPage />} />
-            <Route path="/practice" element={<PracticeMenu />} />
-            <Route path="/practice/:kind" element={<PracticePage />} />
-            <Route path="/kanji/:ch" element={<KanjiPage />} />
-            <Route path="/radical/:ch" element={<RadicalPage />} />
-            <Route path="/browse" element={<BrowsePage />} />
-            <Route path="/stats" element={<StatsPage />} />
-            <Route path="*" element={<HomePage />} />
-          </Routes>
-        </main>
+        <UpdateBanner />
+        {status === 'out' ? (
+          <AuthScreen />
+        ) : (
+          <>
+            <Nav isAdmin={user?.role === 'admin'} />
+            <main>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/lessons" element={<LessonPage />} />
+                <Route path="/review" element={<ReviewPage />} />
+                <Route path="/practice" element={<PracticeMenu />} />
+                <Route path="/practice/:kind" element={<PracticePage />} />
+                <Route path="/kanji/:ch" element={<KanjiPage />} />
+                <Route path="/radical/:ch" element={<RadicalPage />} />
+                <Route path="/browse" element={<BrowsePage />} />
+                <Route path="/stats" element={<StatsPage />} />
+                {user?.role === 'admin' && <Route path="/admin" element={<AdminPage />} />}
+                <Route path="*" element={<HomePage />} />
+              </Routes>
+            </main>
+          </>
+        )}
       </HashRouter>
     </StoreContext.Provider>
+  )
+}
+
+function SyncBadge() {
+  const { state, lastSync, error } = useSyncStatus()
+  const info = {
+    idle: { icon: '✓', title: lastSync ? `Синхронизировано в ${new Date(lastSync).toLocaleTimeString()}` : 'Синхронизация включена' },
+    syncing: { icon: '⟳', title: 'Синхронизация…' },
+    offline: { icon: '⌁', title: 'Нет соединения: изменения сохранятся на устройстве и отправятся позже' },
+    error: { icon: '!', title: `Ошибка синхронизации: ${error ?? ''}` },
+  }[state]
+  return (
+    <button className={`sync-badge ${state}`} title={info.title} aria-label={info.title} onClick={() => void syncNow()}>
+      {info.icon}
+    </button>
+  )
+}
+function UpdateBanner() {
+  const available = useUpdateAvailable()
+  if (!available) return null
+  return (
+    <div className="update-banner">
+      <span>Доступна новая версия приложения.</span>
+      <button className="btn primary" onClick={() => applyUpdate()}>
+        Обновить
+      </button>
+    </div>
   )
 }
 
@@ -54,7 +103,7 @@ function ScrollToTop() {
   return null
 }
 
-function Nav() {
+function Nav({ isAdmin }: { isAdmin: boolean }) {
   const due = useDueCount()
   const items = [
     { to: '/', label: 'Главная', short: 'Главная', icon: '⌂', end: true },
@@ -63,6 +112,7 @@ function Nav() {
     { to: '/practice', label: 'Тренажёры', short: 'Практика', icon: '練' },
     { to: '/browse', label: 'Справочник', short: 'Поиск', icon: '索' },
     { to: '/stats', label: 'Прогресс', short: 'Прогресс', icon: '績' },
+    ...(isAdmin ? [{ to: '/admin', label: 'Админка', short: 'Админ', icon: '管' }] : []),
   ]
   return (
     <nav className="nav">
@@ -75,6 +125,7 @@ function Nav() {
           {!!it.badge && <span className="badge">{it.badge}</span>}
         </NavLink>
       ))}
+      <SyncBadge />
     </nav>
   )
 }

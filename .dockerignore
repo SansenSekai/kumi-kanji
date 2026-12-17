@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+dev-dist
+storage
+backups
+.git
+.env
+data/raw
+data/build
+*.log

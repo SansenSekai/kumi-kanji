@@ -1,0 +1,107 @@
+import type { FastifyPluginAsync } from 'fastify'
+import { z } from 'zod'
+import type { PublicUser } from '../../shared/protocol.ts'
+import { HttpError, parse, requireUser } from '../http.ts'
+import { hashPassword, normalizeInviteCode, verifyDummy, verifyPassword } from '../security.ts'
+import { COOKIE, createSession, maxUsers, registrationOpen, setSessionCookie } from '../session.ts'
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .regex(/^[\p{L}\p{N}_.-]{3,32}$/u, 'username')
+export const passwordSchema = z.string().min(8).max(128)
+
+const registerBody = z.object({
+  username: usernameSchema,
+  password: passwordSchema,
+  inviteCode: z.string().min(1).max(64),
+})
+const loginBody = z.object({ username: z.string().min(1).max(64), password: z.string().min(1).max(128) })
+const changeBody = z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema })
+
+interface UserRow {
+  id: number
+  username: string
+  pass_hash: string
+  role: 'user' | 'admin'
+  disabled_at: number | null
+}
+
+const publicUser = (u: { id: number; username: string; role: 'user' | 'admin' }): PublicUser => ({ id: u.id, username: u.username, role: u.role })
+
+export const authRoutes: FastifyPluginAsync = async (app) => {
+  const { db, config } = app
+  // ignored when the rate limit plugin is not registered (tests)
+  const strict = { rateLimit: { max: 10, timeWindow: '1 minute' } }
+  const registerLimit = { rateLimit: { max: 10, timeWindow: '10 minutes' } }
+
+  app.get('/config', async () => ({ registrationOpen: registrationOpen(db) }))
+
+  app.get('/me', async (req) => ({ user: req.user ? publicUser(req.user) : null }))
+
+  app.post('/register', { config: registerLimit }, async (req, reply) => {
+    const body = parse(registerBody, req.body)
+    const code = normalizeInviteCode(body.inviteCode)
+    const passHash = await hashPassword(body.password)
+
+    const result = db.transaction((): { id: number } | { fail: HttpError } => {
+      const invite = db.prepare('SELECT * FROM invites WHERE code = ?').get(code) as
+        | { id: number; max_uses: number; used_count: number; expires_at: number | null; revoked_at: number | null }
+        | undefined
+      const now = Date.now()
+      const valid = invite && !invite.revoked_at && invite.used_count < invite.max_uses && (!invite.expires_at || invite.expires_at > now)
+      if (!valid) return { fail: new HttpError(403, 'invalid_invite', 'Неверный или недействительный код приглашения') }
+      if (!registrationOpen(db)) return { fail: new HttpError(403, 'registration_closed', 'Регистрация сейчас закрыта') }
+      const total = (db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n
+      if (total >= maxUsers(db, config)) return { fail: new HttpError(403, 'registration_full', 'Достигнут лимит пользователей') }
+      const taken = db.prepare('SELECT 1 FROM users WHERE username = ?').get(body.username)
+      if (taken) return { fail: new HttpError(409, 'username_taken', 'Это имя уже занято') }
+      const info = db
+        .prepare("INSERT INTO users (username, pass_hash, role, created_at, last_seen_at, invite_id) VALUES (?, ?, 'user', ?, ?, ?)")
+        .run(body.username, passHash, now, now, invite.id)
+      db.prepare('UPDATE invites SET used_count = used_count + 1 WHERE id = ?').run(invite.id)
+      return { id: Number(info.lastInsertRowid) }
+    })()
+
+    if ('fail' in result) throw result.fail
+    const token = createSession(db, result.id)
+    setSessionCookie(reply, config, token)
+    return { user: { id: result.id, username: body.username, role: 'user' } satisfies PublicUser }
+  })
+
+  app.post('/login', { config: strict }, async (req, reply) => {
+    const body = parse(loginBody, req.body)
+    const user = db.prepare('SELECT id, username, pass_hash, role, disabled_at FROM users WHERE username = ?').get(body.username.trim()) as
+      | UserRow
+      | undefined
+    const bad = new HttpError(401, 'invalid_credentials', 'Неверное имя или пароль')
+    if (!user) {
+      await verifyDummy(body.password)
+      throw bad
+    }
+    if (!(await verifyPassword(body.password, user.pass_hash))) throw bad
+    if (user.disabled_at) throw new HttpError(403, 'disabled', 'Аккаунт заблокирован администратором')
+    const token = createSession(db, user.id)
+    db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(Date.now(), user.id)
+    setSessionCookie(reply, config, token)
+    return { user: publicUser(user) }
+  })
+
+  app.post('/logout', async (req, reply) => {
+    if (req.sessionId) db.prepare('DELETE FROM sessions WHERE id = ?').run(req.sessionId)
+    reply.clearCookie(COOKIE, { path: '/' })
+    return { ok: true }
+  })
+
+  app.post('/change-password', { preHandler: requireUser, config: strict }, async (req) => {
+    const body = parse(changeBody, req.body)
+    const user = db.prepare('SELECT pass_hash FROM users WHERE id = ?').get(req.user!.id) as { pass_hash: string }
+    if (!(await verifyPassword(body.currentPassword, user.pass_hash))) throw new HttpError(403, 'invalid_credentials', 'Текущий пароль неверный')
+    const hash = await hashPassword(body.newPassword)
+    db.transaction(() => {
+      db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(hash, req.user!.id)
+      db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user!.id, req.sessionId)
+    })()
+    return { ok: true }
+  })
+}
