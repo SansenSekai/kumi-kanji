@@ -114,6 +114,7 @@ function ScrollToTop() {
 
 function Nav({ isAdmin }: { isAdmin: boolean }) {
   const due = useDueCount()
+  const { user } = useAuth()
   const items = [
     { to: '/', label: 'Главная', short: 'Главная', icon: '⌂', end: true },
     { to: '/lessons', label: 'Уроки', short: 'Уроки', icon: '学' },
@@ -121,29 +122,35 @@ function Nav({ isAdmin }: { isAdmin: boolean }) {
     { to: '/practice', label: 'Тренажёры', short: 'Практика', icon: '練' },
     { to: '/browse', label: 'Справочник', short: 'Поиск', icon: '索' },
     { to: '/stats', label: 'Прогресс', short: 'Прогресс', icon: '績' },
-    ...(isAdmin ? [{ to: '/admin', label: 'Админка', short: 'Админ', icon: '管' }] : []),
   ]
-  const { user } = useAuth()
+  const link = (it: { to: string; label: string; short: string; icon: string; end?: boolean; badge?: number }) => (
+    <NavLink key={it.to} to={it.to} end={it.end} className="nav-link" title={it.label}>
+      <span className="nav-icon jp">{it.icon}</span>
+      <span className="nav-label">{it.label}</span>
+      <span className="nav-label-short">{it.short}</span>
+      {!!it.badge && <span className="badge">{it.badge}</span>}
+    </NavLink>
+  )
   return (
     <nav className="nav">
-      <div className="nav-brand jp">組 Куми-Кандзи</div>
-      {items.map((it) => (
-        <NavLink key={it.to} to={it.to} end={it.end} className="nav-link">
-          <span className="nav-icon jp">{it.icon}</span>
-          <span className="nav-label">{it.label}</span>
-          <span className="nav-label-short">{it.short}</span>
-          {!!it.badge && <span className="badge">{it.badge}</span>}
-        </NavLink>
-      ))}
-      {/* wide screens: a regular link with the name; phones: a round button next to the sync badge */}
-      <NavLink to="/settings" className="nav-link nav-settings" title="Настройки и аккаунт">
-        <span className="nav-icon">⚙</span>
-        <span className="nav-label">{user?.username ?? 'Настройки'}</span>
-      </NavLink>
-      <NavLink to="/settings" className="sync-badge settings-badge" title="Настройки и аккаунт" aria-label="Настройки и аккаунт">
-        ⚙
-      </NavLink>
-      <SyncBadge />
+      <div className="nav-brand jp">
+        組<span className="nav-brand-text"> Куми-Кандзи</span>
+      </div>
+      <div className="nav-main">{items.map(link)}</div>
+      <div className="nav-foot">
+        {isAdmin && link({ to: '/admin', label: 'Админка', short: 'Админ', icon: '管' })}
+        <div className="nav-user">
+          {/* wide screens: a link with the user's name in the sidebar; phones: a round button next to the sync badge */}
+          <NavLink to="/settings" className="nav-link nav-settings" title="Настройки и аккаунт">
+            <span className="nav-icon">⚙</span>
+            <span className="nav-label">{user?.username ?? 'Настройки'}</span>
+          </NavLink>
+          <NavLink to="/settings" className="sync-badge settings-badge" title="Настройки и аккаунт" aria-label="Настройки и аккаунт">
+            ⚙
+          </NavLink>
+          <SyncBadge />
+        </div>
+      </div>
     </nav>
   )
 }
