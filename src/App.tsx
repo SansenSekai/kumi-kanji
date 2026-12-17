@@ -10,6 +10,8 @@ import { KanjiPage } from './pages/KanjiPage'
 import { RadicalPage } from './pages/RadicalPage'
 import { BrowsePage } from './pages/BrowsePage'
 import { StatsPage } from './pages/StatsPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { useApplyTheme } from './learning/settings'
 import { applyUpdate, useUpdateAvailable } from './update'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import { AuthScreen } from './auth/AuthScreen'
@@ -29,6 +31,7 @@ function Root() {
   const { status, user } = useAuth()
   const [store, setStore] = useState<Store | null>(null)
   const [error, setError] = useState<string | null>(null)
+  useApplyTheme()
 
   useEffect(() => {
     loadStore().then(setStore, (e: Error) => setError(e.message))
@@ -61,6 +64,7 @@ function Root() {
                 <Route path="/radical/:ch" element={<RadicalPage />} />
                 <Route path="/browse" element={<BrowsePage />} />
                 <Route path="/stats" element={<StatsPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 {user?.role === 'admin' && <Route path="/admin" element={<AdminPage />} />}
                 <Route path="*" element={<HomePage />} />
@@ -119,6 +123,7 @@ function Nav({ isAdmin }: { isAdmin: boolean }) {
     { to: '/stats', label: 'Прогресс', short: 'Прогресс', icon: '績' },
     ...(isAdmin ? [{ to: '/admin', label: 'Админка', short: 'Админ', icon: '管' }] : []),
   ]
+  const { user } = useAuth()
   return (
     <nav className="nav">
       <div className="nav-brand jp">組 Куми-Кандзи</div>
@@ -130,6 +135,14 @@ function Nav({ isAdmin }: { isAdmin: boolean }) {
           {!!it.badge && <span className="badge">{it.badge}</span>}
         </NavLink>
       ))}
+      {/* wide screens: a regular link with the name; phones: a round button next to the sync badge */}
+      <NavLink to="/settings" className="nav-link nav-settings" title="Настройки и аккаунт">
+        <span className="nav-icon">⚙</span>
+        <span className="nav-label">{user?.username ?? 'Настройки'}</span>
+      </NavLink>
+      <NavLink to="/settings" className="sync-badge settings-badge" title="Настройки и аккаунт" aria-label="Настройки и аккаунт">
+        ⚙
+      </NavLink>
       <SyncBadge />
     </nav>
   )

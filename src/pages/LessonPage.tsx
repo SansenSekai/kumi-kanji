@@ -19,12 +19,14 @@ export function LessonPage() {
   const [stage, setStage] = useState<Stage>('intro')
   const [idx, setIdx] = useState(0)
   const [round, setRound] = useState(0)
+  const [saveError, setSaveError] = useState(false)
 
   useEffect(() => {
     learnedIds().then((learned) => {
       setItems(nextLessonItems(store, learned, lessonSize))
       setStage('intro')
       setIdx(0)
+      setSaveError(false)
     })
   }, [store, lessonSize, round])
 
@@ -89,18 +91,26 @@ export function LessonPage() {
         items={quiz}
         mode="lesson"
         onFinish={async (results) => {
-          for (const id of items) await learn(id, results.get(id) ?? { correct: true, mistakes: 0, hinted: false })
-          setStage('done')
+          try {
+            for (const id of items) await learn(id, results.get(id) ?? { correct: true, mistakes: 0, hinted: false })
+            setStage('done')
+          } catch (e) {
+            console.error(e)
+            setSaveError(true)
+          }
         }}
         summaryActions={
-          <div className="row center">
-            <button className="btn primary" onClick={() => setRound((r) => r + 1)} disabled={stage !== 'done'}>
-              Следующий урок
-            </button>
-            <Link to="/" className="btn">
-              На главную
-            </Link>
-          </div>
+          <>
+            {saveError && <p className="form-error">Не удалось сохранить прогресс этого урока. Обновите страницу и попробуйте ещё раз.</p>}
+            <div className="row center">
+              <button className="btn primary" onClick={() => setRound((r) => r + 1)} disabled={stage !== 'done'}>
+                Следующий урок
+              </button>
+              <Link to="/" className="btn">
+                На главную
+              </Link>
+            </div>
+          </>
         }
       />
     </div>

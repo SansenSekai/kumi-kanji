@@ -18,6 +18,7 @@ export interface SessionUser {
   id: number
   username: string
   role: Role
+  email: string | null
 }
 
 declare module 'fastify' {

@@ -377,3 +377,37 @@ describe('account data', () => {
     expect((await admin.get('/api/v1/auth/me')).body.user.role).toBe('admin')
   })
 })
+
+describe('profile', () => {
+  it('changes the username with the password and keeps names unique', async () => {
+    const admin = await adminClient()
+    const { c } = await registered(await makeInvite(admin))
+    await registered(await makeInvite(admin), 'bob')
+    expect((await c.post('/api/v1/auth/change-username', { username: 'carol', password: 'wrong-password' })).status).toBe(403)
+    expect((await c.post('/api/v1/auth/change-username', { username: 'BOB', password: 'password-123' })).status).toBe(409)
+    expect((await c.post('/api/v1/auth/change-username', { username: 'x', password: 'password-123' })).status).toBe(400)
+    const ok = await c.post('/api/v1/auth/change-username', { username: 'carol', password: 'password-123' })
+    expect(ok.status).toBe(200)
+    expect(ok.body.user.username).toBe('carol')
+    expect((await c.get('/api/v1/auth/me')).body.user.username).toBe('carol')
+    expect((await new Client(env).login('carol', 'password-123')).status).toBe(200)
+    expect((await new Client(env).login('alice', 'password-123')).status).toBe(401)
+    // only the case of the own name changes
+    expect((await c.post('/api/v1/auth/change-username', { username: 'Carol', password: 'password-123' })).status).toBe(200)
+    expect((await new Client(env).get('/api/v1/auth/me')).body.user).toBeNull()
+    expect((await new Client(env).post('/api/v1/auth/change-username', { username: 'zed', password: 'password-123' })).status).toBe(401)
+  })
+
+  it('stores an optional e-mail address', async () => {
+    const admin = await adminClient()
+    const { c } = await registered(await makeInvite(admin))
+    expect((await c.get('/api/v1/auth/me')).body.user.email).toBeNull()
+    expect((await c.post('/api/v1/auth/email', { email: 'not an address' })).status).toBe(400)
+    const ok = await c.post('/api/v1/auth/email', { email: ' Alice@Example.COM ' })
+    expect(ok.status).toBe(200)
+    expect(ok.body.user.email).toBe('alice@example.com')
+    expect((await c.get('/api/v1/auth/me')).body.user.email).toBe('alice@example.com')
+    expect((await c.get('/api/v1/auth/export')).body.account.email).toBe('alice@example.com')
+    expect((await c.post('/api/v1/auth/email', { email: '' })).body.user.email).toBeNull()
+  })
+})

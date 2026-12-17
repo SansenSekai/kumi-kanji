@@ -14,6 +14,9 @@ interface AuthValue {
   register(username: string, password: string, inviteCode: string): Promise<void>
   logout(): Promise<boolean>
   changePassword(currentPassword: string, newPassword: string): Promise<void>
+  changeUsername(username: string, password: string): Promise<void>
+  /** an empty string removes the address */
+  setEmail(email: string): Promise<void>
   /** Deletes the account and all its data on the server and wipes this device. */
   deleteAccount(password: string): Promise<void>
 }
@@ -106,6 +109,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async changePassword(currentPassword, newPassword) {
         await api('POST', '/auth/change-password', { currentPassword, newPassword })
+      },
+      async changeUsername(username, password) {
+        const res = await api<{ user: PublicUser }>('POST', '/auth/change-username', { username, password })
+        writeCache(res.user)
+        setUser(res.user)
+      },
+      async setEmail(email) {
+        const res = await api<{ user: PublicUser }>('POST', '/auth/email', { email })
+        writeCache(res.user)
+        setUser(res.user)
       },
       async deleteAccount(password) {
         await api('POST', '/auth/delete-account', { password })

@@ -1,5 +1,5 @@
 import { db, type CardRow, type ConfusionRow, type LogRow, type SettingRow } from './db'
-import { syncTransaction } from './db'
+import { syncTransaction, uuid } from './db'
 import { cardToRecord, confusionToRecord, logToSync, settingToRecord } from '../sync/model'
 import { NetworkError } from '../auth/api'
 import { replaceOnServer } from '../sync/engine'
@@ -42,7 +42,7 @@ export async function importProgress(file: File) {
   const logs: LogRow[] = data.logs.map((l: LogRow) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { id, ...rest } = l
-    return { ...rest, uid: l.uid ?? crypto.randomUUID(), updatedAt: l.ts, dirty: 0 }
+    return { ...rest, uid: l.uid ?? uuid(), updatedAt: l.ts, dirty: 0 }
   })
   const confusions: ConfusionRow[] = data.confusions.map((c: ConfusionRow) => ({ ...c, updatedAt: now, dirty: 0 }))
   const settings: SettingRow[] = data.settings.map((s: SettingRow) => ({ ...s, updatedAt: now, dirty: 0 }))

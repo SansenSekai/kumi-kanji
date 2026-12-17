@@ -24,10 +24,20 @@ interface UserRow {
   username: string
   pass_hash: string
   role: 'user' | 'admin'
+  email: string | null
   disabled_at: number | null
 }
 
-const publicUser = (u: { id: number; username: string; role: 'user' | 'admin' }): PublicUser => ({ id: u.id, username: u.username, role: u.role })
+const publicUser = (u: { id: number; username: string; role: 'user' | 'admin'; email?: string | null }): PublicUser => ({
+  id: u.id,
+  username: u.username,
+  role: u.role,
+  email: u.email ?? null,
+})
+
+const usernameBody = z.object({ username: usernameSchema, password: z.string().min(1).max(128) })
+// empty string clears the address
+const emailBody = z.object({ email: z.union([z.literal(''), z.string().trim().toLowerCase().max(120).email()]) })
 
 export const authRoutes: FastifyPluginAsync = async (app) => {
   const { db, config } = app
@@ -66,12 +76,12 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     if ('fail' in result) throw result.fail
     const token = createSession(db, result.id)
     setSessionCookie(reply, config, token)
-    return { user: { id: result.id, username: body.username, role: 'user' } satisfies PublicUser }
+    return { user: publicUser({ id: result.id, username: body.username, role: 'user' }) }
   })
 
   app.post('/login', { config: strict }, async (req, reply) => {
     const body = parse(loginBody, req.body)
-    const user = db.prepare('SELECT id, username, pass_hash, role, disabled_at FROM users WHERE username = ?').get(body.username.trim()) as
+    const user = db.prepare('SELECT id, username, pass_hash, role, email, disabled_at FROM users WHERE username = ?').get(body.username.trim()) as
       | UserRow
       | undefined
     const bad = new HttpError(401, 'invalid_credentials', 'Неверное имя или пароль')
@@ -96,7 +106,11 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   /** Everything the server stores about the signed in user. */
   app.get('/export', { preHandler: requireUser }, async (req, reply) => {
     const id = req.user!.id
-    const account = db.prepare('SELECT username, created_at FROM users WHERE id = ?').get(id) as { username: string; created_at: number }
+    const account = db.prepare('SELECT username, email, created_at FROM users WHERE id = ?').get(id) as {
+      username: string
+      email: string | null
+      created_at: number
+    }
     const records = db.prepare('SELECT kind, key, data, updated_at FROM records WHERE user_id = ? ORDER BY kind, key').all(id) as {
       kind: string
       key: string
@@ -109,7 +123,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     return {
       format: 'kumi-kanji-account',
       exportedAt: new Date().toISOString(),
-      account: { username: account.username, createdAt: account.created_at },
+      account: { username: account.username, email: account.email, createdAt: account.created_at },
       progress: {
         records: records.map((r) => ({ kind: r.kind, key: r.key, data: JSON.parse(r.data), updatedAt: r.updated_at })),
         logs: logs.map((l) => ({ uid: l.uid, ts: l.ts, data: JSON.parse(l.data) })),
@@ -141,5 +155,25 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user!.id, req.sessionId)
     })()
     return { ok: true }
+  })
+
+  app.post('/change-username', { preHandler: requireUser, config: strict }, async (req) => {
+    const body = parse(usernameBody, req.body)
+    const me = req.user!
+    const user = db.prepare('SELECT pass_hash FROM users WHERE id = ?').get(me.id) as { pass_hash: string }
+    if (!(await verifyPassword(body.password, user.pass_hash))) throw new HttpError(403, 'invalid_credentials', 'Неверный пароль')
+    // the name is unique ignoring case, but the owner may change the case of their own name
+    const taken = db.prepare('SELECT 1 FROM users WHERE username = ? AND id != ?').get(body.username, me.id)
+    if (taken) throw new HttpError(409, 'username_taken', 'Это имя уже занято')
+    db.prepare('UPDATE users SET username = ? WHERE id = ?').run(body.username, me.id)
+    return { user: publicUser({ ...me, username: body.username }) }
+  })
+
+  app.post('/email', { preHandler: requireUser, config: strict }, async (req) => {
+    const body = parse(emailBody, req.body)
+    const me = req.user!
+    const email = body.email === '' ? null : body.email
+    db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, me.id)
+    return { user: publicUser({ ...me, email }) }
   })
 }

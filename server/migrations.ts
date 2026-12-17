@@ -82,4 +82,11 @@ CREATE TABLE reports (
 CREATE INDEX reports_status ON reports(status, created_at);
 `,
   },
+  {
+    version: 3,
+    sql: `
+-- optional contact address, for a future password recovery; not required and not used yet
+ALTER TABLE users ADD COLUMN email TEXT;
+`,
+  },
 ]

@@ -39,13 +39,13 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
     const now = Date.now()
     const row = db
       .prepare(
-        `SELECT u.id, u.username, u.role, s.last_used_at
+        `SELECT u.id, u.username, u.role, u.email, s.last_used_at
          FROM sessions s JOIN users u ON u.id = s.user_id
          WHERE s.id = ? AND s.expires_at > ? AND u.disabled_at IS NULL`,
       )
-      .get(id, now) as { id: number; username: string; role: 'user' | 'admin'; last_used_at: number } | undefined
+      .get(id, now) as { id: number; username: string; role: 'user' | 'admin'; email: string | null; last_used_at: number } | undefined
     if (!row) return
-    req.user = { id: row.id, username: row.username, role: row.role }
+    req.user = { id: row.id, username: row.username, role: row.role, email: row.email }
     req.sessionId = id
     if (now - row.last_used_at > REFRESH_AFTER) {
       db.prepare('UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE id = ?').run(now, now + SESSION_TTL, id)

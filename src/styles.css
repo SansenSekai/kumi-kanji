@@ -27,8 +27,33 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1c1a18;
+  --surface: #262320;
+  --surface-2: #302c28;
+  --text: #ece6de;
+  --muted: #9d948a;
+  --line: #3b3631;
+  --accent: #e0675f;
+  --accent-soft: #3d2624;
+  --ok: #5fb884;
+  --ok-soft: #1f3328;
+  --warn: #e0b04a;
+  --warn-soft: #3a3120;
+  --bad: #e86a5c;
+  --bad-soft: #3d2320;
+  --ink: #ece6de;
+  --part-0: #e0675f;
+  --part-1: #6aa8e0;
+  --part-2: #5fb884;
+  --part-3: #e0a26a;
+}
+/* theme "auto" (no data-theme): follow the device */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
+    color-scheme: dark;
     --bg: #1c1a18;
     --surface: #262320;
     --surface-2: #302c28;
@@ -124,9 +149,11 @@ main { max-width: 860px; margin: 0 auto; padding: 1rem 1rem 6rem; }
 .tag.on { background: #e3ecf7; color: #2f6fa8; }
 .tag.kun { background: #e7f2e6; color: #3a8a5c; }
 .tag.ok { background: var(--ok-soft); color: var(--ok); }
+:root[data-theme='dark'] .tag.on { background: #1f2c3a; color: #6aa8e0; }
+:root[data-theme='dark'] .tag.kun { background: #1f3328; color: #5fb884; }
 @media (prefers-color-scheme: dark) {
-  .tag.on { background: #1f2c3a; color: #6aa8e0; }
-  .tag.kun { background: #1f3328; color: #5fb884; }
+  :root:not([data-theme]) .tag.on { background: #1f2c3a; color: #6aa8e0; }
+  :root:not([data-theme]) .tag.kun { background: #1f3328; color: #5fb884; }
 }
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .chips.inline { display: inline-flex; margin-left: 0.5rem; }
@@ -370,6 +397,7 @@ select { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px
 .auth .tabs { justify-content: center; }
 .auth-form { display: flex; flex-direction: column; gap: 0.8rem; text-align: left; margin-top: 1rem; }
 .auth-form.inline { max-width: 340px; margin-top: 0.8rem; }
+.auth-form.inline > .btn { align-self: flex-start; }
 .auth-form label, .invite-form label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; color: var(--muted); }
 .auth-form input, .invite-form input, .admin input[type=number] {
   font: inherit; font-size: 1rem; padding: 0.55rem 0.7rem; border-radius: 10px; color: var(--text);
@@ -395,7 +423,12 @@ select { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px
 .mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.04em; }
 .tag { font-size: 0.75rem; color: var(--accent); }
 .admin .setting { max-width: none; }
-@media (min-width: 721px) { .sync-badge { position: static; flex: none; margin-left: 0.4rem; } }
+.settings-badge { display: flex; align-items: center; justify-content: center; right: 2.8rem; color: var(--text); }
+.settings-badge:hover { text-decoration: none; background: var(--surface-2); }
+.settings-badge.active { border-color: var(--accent); color: var(--accent); }
+@media (min-width: 721px) { .sync-badge { position: static; flex: none; margin-left: 0.4rem; } .settings-badge { display: none; } }
+@media (max-width: 720px) { .nav-link.nav-settings { display: none; } }
+.nav-settings .nav-label { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .auth-form textarea, .auth-form select {
   font: inherit; font-size: 1rem; padding: 0.55rem 0.7rem; border-radius: 10px; color: var(--text);

@@ -8,6 +8,8 @@ export interface PublicUser {
   id: number
   username: string
   role: Role
+  /** optional; clients may hold an older cached user without it */
+  email?: string | null
 }
 
 export type RecordKind = 'card' | 'confusion' | 'setting'
