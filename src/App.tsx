@@ -14,6 +14,7 @@ import { applyUpdate, useUpdateAvailable } from './update'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import { AuthScreen } from './auth/AuthScreen'
 import { AdminPage } from './pages/AdminPage'
+import { AboutPage } from './pages/AboutPage'
 import { syncNow, useSyncStatus } from './sync/engine'
 
 export default function App() {
@@ -42,7 +43,10 @@ function Root() {
         <ScrollToTop />
         <UpdateBanner />
         {status === 'out' ? (
-          <AuthScreen />
+          <Routes>
+            <Route path="/about" element={<main><AboutPage /></main>} />
+            <Route path="*" element={<AuthScreen />} />
+          </Routes>
         ) : (
           <>
             <Nav isAdmin={user?.role === 'admin'} />
@@ -57,6 +61,7 @@ function Root() {
                 <Route path="/radical/:ch" element={<RadicalPage />} />
                 <Route path="/browse" element={<BrowsePage />} />
                 <Route path="/stats" element={<StatsPage />} />
+                <Route path="/about" element={<AboutPage />} />
                 {user?.role === 'admin' && <Route path="/admin" element={<AdminPage />} />}
                 <Route path="*" element={<HomePage />} />
               </Routes>

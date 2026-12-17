@@ -169,10 +169,7 @@ export function StatsPage() {
       </section>
 
       <footer className="credits muted small">
-        Куми-Кандзи v{__APP_VERSION__}. 
-        Данные: <a href="https://kanjivg.tagaini.net">KanjiVG</a> (CC BY-SA 3.0), KANJIDIC2, JMdict и KRADFILE (
-        <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG</a>, CC BY-SA 4.0), предложения <a href="https://tatoeba.org">Tatoeba</a> (CC BY 2.0 FR), списки JLPT{' '}
-        <a href="https://github.com/davidluzgouveia/kanji-data">kanji-data</a> и <a href="https://github.com/jamsinclair/open-anki-jlpt-decks">open-anki-jlpt-decks</a>.
+        Куми-Кандзи v{__APP_VERSION__} · <Link to="/about">О проекте, правила и источники данных</Link>
       </footer>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { NetworkError } from './api'
 import { useAuth } from './AuthContext'
 
@@ -82,6 +82,9 @@ export function AuthScreen() {
           {busy ? '…' : mode === 'login' ? 'Войти' : 'Создать аккаунт'}
         </button>
       </form>
+      <p className="muted small auth-about">
+        <Link to="/about">О проекте и правила</Link>
+      </p>
     </div>
   )
 }
