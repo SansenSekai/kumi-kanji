@@ -1,0 +1,35 @@
+# Production: uses the prebuilt image from GHCR instead of building on the server.
+# On the server put `COMPOSE_FILE=docker-compose.prod.yml` and `APP_TAG=<version>` into .env,
+# then plain `docker compose pull && docker compose up -d` works (and so does deploy/backup.sh).
+services:
+  app:
+    image: ghcr.io/sansensekai/kumi-kanji:${APP_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+      MAX_USERS: ${MAX_USERS:-100}
+    volumes:
+      - appdata:/data
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  appdata:
+  caddy_data:
+  caddy_config:

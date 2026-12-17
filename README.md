@@ -35,6 +35,10 @@ docker compose exec app npx tsx server/cli.ts admin:create
 - База лежит в томе `appdata` (`/data/app.sqlite`). Резервная копия: `sh deploy/backup.sh` (храним 14 последних, удобно повесить на cron).
 - Сброс пароля администратора: `docker compose exec app npx tsx server/cli.ts admin:reset`.
 
+### Без сборки на сервере (образ из GHCR)
+
+Для небольших серверов: `docker-compose.prod.yml` берёт готовый образ `ghcr.io/sansensekai/kumi-kanji`. На сервере нужны только `docker-compose.prod.yml`, `deploy/Caddyfile`, `deploy/backup.sh` и `.env` (с `COMPOSE_FILE=docker-compose.prod.yml` и `APP_TAG=0.4.1`). Обновление: поменять `APP_TAG`, затем `docker compose pull && docker compose up -d`.
+
 ### Обновление
 
 ```
