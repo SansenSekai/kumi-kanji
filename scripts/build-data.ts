@@ -26,11 +26,19 @@ interface KdChar {
   readingMeaning?: { groups: { readings: { type: string; value: string }[]; meanings: { lang: string; value: string }[] }[] }
 }
 const kanjidic = new Map<string, KdChar>((json('kanjidic2.json').characters as KdChar[]).map((c) => [c.literal, c]))
+// rare or non-Japanese-word readings from KANJIDIC2 that only confuse a learner (franc, metre, ruble, archaic ones)
+const DROP_READINGS = new Set(['フラン', 'デシメートル', 'るうぶる', 'それ', 'みたまや', 'うれえるさま', 'からくり', 'きざはし', 'ぼち'])
+// words whose furigana alignment fails or that are not useful for learners
+const SKIP_WORDS = new Set(['お金持ち|おかねもち', 'お金持ち|かねもち', 'Ｘ線|エックスせん'])
 const readingsOf = (ch: string): Readings | undefined => {
   const g = kanjidic.get(ch)?.readingMeaning?.groups ?? []
   const r = g.flatMap((x) => x.readings)
   if (!r.length) return undefined
-  return { on: r.filter((x) => x.type === 'ja_on').map((x) => x.value), kun: r.filter((x) => x.type === 'ja_kun').map((x) => x.value) }
+  const keep = (x: { value: string }) => !DROP_READINGS.has(x.value)
+  return {
+    on: r.filter((x) => x.type === 'ja_on' && keep(x)).map((x) => x.value),
+    kun: r.filter((x) => x.type === 'ja_kun' && keep(x) && !/[\u30a0-\u30ff]/.test(x.value)).map((x) => x.value),
+  }
 }
 const meaningsEn = (ch: string) =>
   (kanjidic.get(ch)?.readingMeaning?.groups ?? []).flatMap((g) => g.meanings).filter((m) => m.lang === 'en').map((m) => m.value)
@@ -144,6 +152,7 @@ function addWord(text: string, reading: string, en: string, jlpt: 5 | 4 | 3 | nu
   if (reading.endsWith('する') && !text.endsWith('する')) reading = reading.slice(0, -2)
   if (!text || !reading || !/[\u4e00-\u9fff]/.test(text)) return
   const key = `${text}|${reading}`
+  if (SKIP_WORDS.has(key)) return
   if (wordKey.has(key)) return words.find((w) => `${w.text}|${w.reading}` === key)
   const ks = [...new Set([...text].filter((c) => inSet.has(c)))]
   if (!ks.length) return
