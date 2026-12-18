@@ -13,6 +13,7 @@ import { StatsPage } from './pages/StatsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { useApplyTheme } from './learning/settings'
 import { applyUpdate, useUpdateAvailable } from './update'
+import { installApp, snooze, useInstallHint } from './install'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import { AuthScreen } from './auth/AuthScreen'
 import { AdminPage } from './pages/AdminPage'
@@ -45,6 +46,7 @@ function Root() {
       <HashRouter>
         <ScrollToTop />
         <UpdateBanner />
+        <InstallBanner />
         {status === 'out' ? (
           <Routes>
             <Route path="/about" element={<main><AboutPage /></main>} />
@@ -104,6 +106,27 @@ function UpdateBanner() {
   )
 }
 
+function InstallBanner() {
+  const hint = useInstallHint()
+  if (!hint) return null
+  return (
+    <div className="update-banner install-banner">
+      <span>
+        {hint === 'prompt'
+          ? 'Установите приложение: иконка на рабочем столе и работа без интернета.'
+          : 'Чтобы добавить приложение на экран: «Поделиться» → «На экран Домой».'}
+      </span>
+      {hint === 'prompt' && (
+        <button className="btn primary" onClick={() => void installApp()}>
+          Установить
+        </button>
+      )}
+      <button className="btn" onClick={snooze}>
+        Не сейчас
+      </button>
+    </div>
+  )
+}
 function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => {

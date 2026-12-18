@@ -412,6 +412,10 @@ select { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
 }
 
+/* sits above the update banner when both show; wraps on narrow phones */
+.install-banner { bottom: 8rem; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 2rem); text-align: center; }
+@media (min-width: 721px) { .install-banner { bottom: 1.5rem; } }
+
 /* ---- accounts, sync, admin ---- */
 .auth { max-width: 380px; margin: 0 auto; padding: 3rem 1rem; text-align: center; }
 .auth-brand { font-size: 4rem; color: var(--accent); line-height: 1; }
