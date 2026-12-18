@@ -4,5 +4,7 @@
 
 {$DOMAIN} {
 	encode zstd gzip
+	# HSTS: after the first visit the browser always uses https (0 = off, set 31536000 in .env on a real domain)
+	header Strict-Transport-Security "max-age={$HSTS_MAX_AGE:0}"
 	reverse_proxy app:3000
 }
