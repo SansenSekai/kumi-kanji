@@ -19,7 +19,7 @@ export interface CardRow extends Card, Syncable {
   learnedAt: number
 }
 
-export type ExerciseKind = 'gap' | 'stroke' | 'assemble' | 'lookalike' | 'lesson'
+export type ExerciseKind = 'gap' | 'stroke' | 'assemble' | 'word' | 'lookalike' | 'lesson'
 
 export interface LogRow extends Syncable {
   id?: number

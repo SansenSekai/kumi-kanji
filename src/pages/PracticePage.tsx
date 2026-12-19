@@ -43,12 +43,13 @@ export function PracticePage() {
 
   useEffect(() => {
     ;(async () => {
-      const ok = (ch: string) => !trainer || canBuild(trainer, store.kanjiBy.get(ch)!)
       if (only) {
         setItems(Array.from({ length: 5 }, () => ({ id: kanjiId(only), kind: trainer })))
         return
       }
       const cards = await db.cards.where('type').equals('k').toArray()
+      const ctx = { store, known: new Set(cards.map((c) => c.id.slice(2))) }
+      const ok = (ch: string) => !trainer || canBuild(trainer, store.kanjiBy.get(ch)!, ctx)
       const confusions = await db.confusions.toArray()
       const confused = new Map<string, number>()
       for (const c of confusions) confused.set(c.target, (confused.get(c.target) ?? 0) + c.count)
@@ -64,7 +65,7 @@ export function PracticePage() {
         .map((p) => ({ ...p, key: Math.random() ** (1 / Math.max(p.weight, 0.01)) }))
         .sort((a, b) => b.key - a.key)
         .slice(0, ROUND)
-      setItems(picked.map((p) => ({ id: kanjiId(p.ch), kind: trainer ?? randomKind(store.kanjiBy.get(p.ch)!) })))
+      setItems(picked.map((p) => ({ id: kanjiId(p.ch), kind: trainer ?? randomKind(store.kanjiBy.get(p.ch)!, ctx) })))
     })()
   }, [store, trainer, only, round])
 
@@ -79,6 +80,11 @@ export function PracticePage() {
         <h1>{title}</h1>
         {fallback && <p className="muted small">Вы ещё не прошли ни одного урока, поэтому тренируемся на первых кандзи N5.</p>}
       </div>
+      {!items.length && trainer === 'word' ? (
+        <div className="empty">
+          <p>Для этого тренажёра пока мало материала: нужны слова из двух и более кандзи, которые вы уже прошли. Пройдите ещё несколько уроков.</p>
+        </div>
+      ) : (
       <Session
         key={`${kind}-${only}-${round}`}
         items={items}
@@ -94,11 +100,12 @@ export function PracticePage() {
           </div>
         }
       />
+      )}
     </div>
   )
 }
 
-function randomKind(k: Parameters<typeof canBuild>[1]): TrainerKind {
-  const kinds = TRAINERS.map((t) => t.kind).filter((t) => canBuild(t, k))
+function randomKind(k: Parameters<typeof canBuild>[1], ctx: Parameters<typeof canBuild>[2]): TrainerKind {
+  const kinds = TRAINERS.map((t) => t.kind).filter((t) => canBuild(t, k, ctx))
   return kinds[Math.floor(Math.random() * kinds.length)]
 }

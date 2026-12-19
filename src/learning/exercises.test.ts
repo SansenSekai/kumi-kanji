@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import type { Store } from '../data/store'
+import type { Kanji, Word } from '../data/types'
+import { assemblableKanji, buildExercise, canBuild, wordCandidates, type BuildContext } from './exercises'
+
+const kanji = (ch: string): Kanji =>
+  ({ ch, jlpt: 5, parts: [], paths: ['M0 0'], words: [], sentences: [], lookalikes: [], on: [], kun: [], meanings: [ch] }) as unknown as Kanji
+const word = (id: string, text: string, jlpt: Word['jlpt'] = 5): Word =>
+  ({ id, text, reading: 'x', segs: [{ t: text, r: 'x' }], meaning: `m-${text}`, meaningEn: '', jlpt, kanji: [] }) as unknown as Word
+
+const chars = ['日', '本', '人', '休', '木', '月', '火']
+const words = [word('1', '日本'), word('2', '休日'), word('3', '日々'), word('4', '人'), word('5', '日本人'), word('6', '会う'), word('7', '日日'), word('8', '外国人')]
+const store = (() => {
+  const k = chars.map(kanji)
+  return { kanji: k, kanjiBy: new Map(k.map((x) => [x.ch, x])), words, radicals: [] } as unknown as Store
+})()
+
+const ctx = (known: string[], level = 0): BuildContext => ({ store, known: new Set(known), confusions: [], level })
+
+describe('assemblableKanji', () => {
+  it('takes words of 2–4 distinct kanji from the set', () => {
+    expect(assemblableKanji(store, words[0])).toEqual(['日', '本'])
+    expect(assemblableKanji(store, words[4])).toEqual(['日', '本', '人'])
+  })
+
+  it('rejects single kanji, repeated kanji, the iteration mark and kanji outside the set', () => {
+    expect(assemblableKanji(store, words[3])).toBeNull() // 人
+    expect(assemblableKanji(store, words[2])).toBeNull() // 日々
+    expect(assemblableKanji(store, words[6])).toBeNull() // 日日
+    expect(assemblableKanji(store, words[5])).toBeNull() // 会う: 会 is not in the set here
+    expect(assemblableKanji(store, words[7])).toBeNull() // 外国人: 外, 国 are not in the set
+  })
+})
+
+describe('word candidates only use kanji the learner knows', () => {
+  const texts = (known: string[], ch: string) => wordCandidates({ store, known: new Set(known) }, store.kanjiBy.get(ch)!).map((c) => c.word.text)
+
+  it('nothing is offered until the other kanji are known', () => {
+    expect(texts([], '日')).toEqual([])
+    expect(texts(['日'], '日')).toEqual([])
+  })
+
+  it('the practised kanji itself does not need to be known (a lesson, a kanji page)', () => {
+    expect(texts(['本'], '日')).toEqual(['日本'])
+  })
+
+  it('a word needs all of its kanji', () => {
+    expect(texts(['本'], '日')).not.toContain('日本人')
+    expect(texts(['本', '人'], '日').sort()).toEqual(['日本', '日本人'])
+    expect(texts(['日'], '休')).toEqual(['休日'])
+  })
+
+  it('canBuild follows the same rule and is false without a context', () => {
+    const k = store.kanjiBy.get('休')!
+    expect(canBuild('word', k)).toBe(false)
+    expect(canBuild('word', k, { store, known: new Set() })).toBe(false)
+    expect(canBuild('word', k, { store, known: new Set(['日']) })).toBe(true)
+  })
+})
+
+describe('buildExercise word', () => {
+  it('builds slots in word order and tiles from known kanji only', () => {
+    const known = ['日', '本', '人', '木', '月']
+    for (let i = 0; i < 40; i++) {
+      const ex = buildExercise(ctx(known, i % 4), 'word', store.kanjiBy.get('日')!)
+      if (ex.kind !== 'word') throw new Error('expected a word exercise')
+      expect(ex.answer.join('')).toBe(ex.word.text.replace(/[^\u4e00-\u9fff]/g, ''))
+      expect(ex.tiles).toEqual(expect.arrayContaining(ex.answer))
+      expect(new Set(ex.tiles).size).toBe(ex.tiles.length)
+      for (const t of ex.tiles) expect(known).toContain(t)
+      expect(ex.tiles).not.toContain('休')
+      expect(ex.tiles).not.toContain('火')
+    }
+  })
+
+  it('falls back to another trainer when no word fits', () => {
+    const ex = buildExercise(ctx([]), 'word', store.kanjiBy.get('火')!)
+    expect(ex.kind).toBe('stroke')
+  })
+})

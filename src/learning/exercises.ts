@@ -3,12 +3,13 @@ import type { Kanji, Sentence, Word } from '../data/types'
 import type { ItemId } from '../db/db'
 import { parseId } from './curriculum'
 
-export type TrainerKind = 'gap' | 'stroke' | 'assemble' | 'lookalike'
+export type TrainerKind = 'gap' | 'stroke' | 'assemble' | 'word' | 'lookalike'
 
 export const TRAINERS: { kind: TrainerKind; title: string; description: string }[] = [
   { kind: 'gap', title: 'Пропуск в слове', description: 'Подставьте нужный кандзи в слово или фразу' },
   { kind: 'stroke', title: 'Дорисуй черты', description: 'Допишите недостающие черты или целый радикал' },
   { kind: 'assemble', title: 'Собери кандзи', description: 'Соберите кандзи из радикалов по значению' },
+  { kind: 'word', title: 'Собери слово', description: 'Составьте слово из уже знакомых кандзи по значению' },
   { kind: 'lookalike', title: 'Похожие кандзи', description: 'Отличите кандзи от похожих на него' },
 ]
 
@@ -48,7 +49,18 @@ export interface LookAlikeExercise {
   options: string[]
 }
 
-export type Exercise = GapExercise | StrokeExercise | AssembleExercise | LookAlikeExercise
+export interface WordExercise {
+  kind: 'word'
+  target: string
+  word: Word
+  /** the kanji of the word, in order: one slot each */
+  answer: string[]
+  tiles: string[]
+  /** show the meaning under each tile (easier) */
+  labels: boolean
+}
+
+export type Exercise = GapExercise | StrokeExercise | AssembleExercise | WordExercise | LookAlikeExercise
 
 export interface BuildContext {
   store: Store
@@ -73,13 +85,63 @@ const uniq = <T,>(a: T[]) => [...new Set(a)]
 const kata2hira = (s: string) => s.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
 const readingSet = (k: Kanji) => new Set([...k.on.map(kata2hira), ...k.kun.map((r) => r.replace(/^-|-$/g, '').split('.')[0])])
 
-export function canBuild(kind: TrainerKind, k: Kanji): boolean {
+/** What `canBuild` needs to know about the learner. */
+export type KnownContext = Pick<BuildContext, 'store' | 'known'>
+
+export function canBuild(kind: TrainerKind, k: Kanji, ctx?: KnownContext): boolean {
   switch (kind) {
     case 'gap': return k.words.length > 0 || k.sentences.length > 0
     case 'stroke': return k.paths.length > 0
     case 'assemble': return k.parts.length >= 2
+    case 'word': return !!ctx && wordCandidates(ctx, k).length > 0
     case 'lookalike': return true
   }
+}
+
+const IDEOGRAPH = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff々]/
+
+/**
+ * The kanji of a word in order, if the word can be assembled from tiles: 2–4 kanji, all from our set, none
+ * repeated (so each tile is used once). Words with 々 or a kanji outside the set are not suitable.
+ */
+export function assemblableKanji(store: Pick<Store, 'kanjiBy'>, w: Word): string[] | null {
+  const out: string[] = []
+  for (const c of w.text) {
+    if (!IDEOGRAPH.test(c)) continue
+    if (!store.kanjiBy.has(c)) return null
+    out.push(c)
+  }
+  return out.length >= 2 && out.length <= 4 && new Set(out).size === out.length ? out : null
+}
+
+interface WordCandidate {
+  word: Word
+  answer: string[]
+}
+
+const wordIndexCache = new WeakMap<object, Map<string, WordCandidate[]>>()
+
+/** Assemblable words by each kanji they contain. */
+function wordIndex(store: Store): Map<string, WordCandidate[]> {
+  let index = wordIndexCache.get(store)
+  if (!index) {
+    index = new Map()
+    for (const word of store.words) {
+      const answer = assemblableKanji(store, word)
+      if (!answer) continue
+      for (const c of answer) index.set(c, [...(index.get(c) ?? []), { word, answer }])
+    }
+    wordIndexCache.set(store, index)
+  }
+  return index
+}
+
+/**
+ * Words containing `k` whose other kanji the learner presumably already knows. The kanji being practised is
+ * always allowed, even when it has no card yet (a lesson, or a kanji page opened ahead of the lessons).
+ */
+export function wordCandidates(ctx: KnownContext, k: Kanji): WordCandidate[] {
+  return (wordIndex(ctx.store).get(k.ch) ?? []).filter((c) => c.answer.every((x) => x === k.ch || ctx.known.has(x)))
 }
 
 /** Distractor kanji ordered from most to least confusing. */
@@ -189,11 +251,47 @@ function buildLookAlike(ctx: BuildContext, k: Kanji): LookAlikeExercise {
   }
 }
 
+/** Tiles for a word: its kanji plus kanji the learner already knows, the most confusable first. */
+function wordTiles(ctx: BuildContext, answer: string[]): string[] {
+  const { store, known } = ctx
+  const ok = (c: string) => !answer.includes(c) && known.has(c) && store.kanjiBy.has(c)
+  const comps = new Set(answer.flatMap((c) => store.kanjiBy.get(c)!.parts.map((p) => p.el)))
+  const index = wordIndex(store)
+  const tiers = [
+    ctx.confusions,
+    answer.flatMap((c) => store.kanjiBy.get(c)!.lookalikes),
+    // kanji that appear in other words with the same kanji
+    shuffle(answer.flatMap((c) => (index.get(c) ?? []).flatMap((x) => x.answer))),
+    shuffle(store.kanji.filter((o) => o.parts.some((p) => comps.has(p.el))).map((o) => o.ch)),
+    shuffle([...known]),
+  ]
+  const want = Math.max(3, (ctx.level >= 2 ? 8 : 6) - answer.length)
+  const extra: string[] = []
+  for (const tier of tiers) {
+    for (const c of tier) {
+      if (extra.length >= want) break
+      if (ok(c) && !extra.includes(c)) extra.push(c)
+    }
+  }
+  return shuffle([...answer, ...extra])
+}
+
+function buildWord(ctx: BuildContext, k: Kanji): WordExercise | null {
+  const candidates = wordCandidates(ctx, k)
+  if (!candidates.length) return null
+  // words from the JLPT lists are more useful than rare ones
+  const common = candidates.filter((c) => c.word.jlpt != null)
+  const { word, answer } = rnd(common.length ? common : candidates)
+  return { kind: 'word', target: k.ch, word, answer, tiles: wordTiles(ctx, answer), labels: ctx.level < 2 }
+}
+
 export function buildExercise(ctx: BuildContext, kind: TrainerKind, k: Kanji, forcePart?: string): Exercise {
   switch (kind) {
     case 'gap': return buildGap(ctx, k)
     case 'stroke': return buildStroke(ctx, k, forcePart)
     case 'assemble': return buildAssemble(ctx, k)
+    // no suitable word (for example the other kanji are not learned yet): fall back to what always works
+    case 'word': return buildWord(ctx, k) ?? (k.parts.length >= 2 ? buildAssemble(ctx, k) : buildStroke(ctx, k))
     case 'lookalike': return buildLookAlike(ctx, k)
   }
 }
@@ -207,7 +305,7 @@ export function exerciseForItem(ctx: BuildContext, id: ItemId, avoid?: TrainerKi
   const { type, ch } = parseId(id)
   if (type === 'k') {
     const k = store.kanjiBy.get(ch)!
-    let kinds = TRAINERS.map((t) => t.kind).filter((t) => canBuild(t, k) && t !== avoid)
+    let kinds = TRAINERS.map((t) => t.kind).filter((t) => canBuild(t, k, ctx) && t !== avoid)
     if (ctx.confusions.length) kinds = [...kinds, 'lookalike']
     const kind = rnd(kinds.length ? kinds : (['stroke'] as TrainerKind[]))
     return { exercise: buildExercise(ctx, kind, k), kanji: k }

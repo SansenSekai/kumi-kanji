@@ -356,6 +356,13 @@ select { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px
 .slot.filled { border-style: solid; border-color: var(--accent); }
 .slot.wrong { border-color: var(--bad); background: var(--bad-soft); animation: shake 0.3s; }
 .slot-empty { font-size: 1.4rem; }
+.slot.sm { width: 3.6rem; height: 3.6rem; }
+.slot.right { border-color: var(--ok); background: var(--ok-soft); }
+.wordslots { display: flex; justify-content: center; align-items: flex-end; flex-wrap: wrap; gap: 0.3rem; margin: 0.25rem 0; }
+.wseg { display: flex; flex-direction: column; align-items: center; }
+.wseg-r { font-size: 0.75rem; color: var(--muted); line-height: 1.2; min-height: 1.2em; }
+.wseg-body { display: flex; gap: 0.3rem; align-items: center; min-height: 3.6rem; }
+.wseg-kana { font-size: 2rem; }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; width: 100%; max-width: 460px; }
 @media (max-width: 420px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .tile {

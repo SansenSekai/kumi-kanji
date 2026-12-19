@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../data/store'
 import type { ItemId } from '../db/db'
 import { nextLessonItems, parseId } from '../learning/curriculum'
+import { canBuild } from '../learning/exercises'
 import { learn, learnedIds } from '../learning/srs'
 import { useSettings } from '../learning/settings'
 import { Session, type SessionItem } from '../components/Session'
@@ -12,10 +13,14 @@ import { Glyph } from '../components/Glyph'
 
 type Stage = 'intro' | 'quiz' | 'done'
 
+/** Word-building tasks added to a lesson check (on top of one check per item). */
+const MAX_WORD_TASKS = 3
+
 export function LessonPage() {
   const store = useStore()
   const { lessonSize } = useSettings()
   const [items, setItems] = useState<ItemId[] | null>(null)
+  const [learned, setLearned] = useState<Set<string>>(new Set())
   const [stage, setStage] = useState<Stage>('intro')
   const [idx, setIdx] = useState(0)
   const [round, setRound] = useState(0)
@@ -23,6 +28,7 @@ export function LessonPage() {
 
   useEffect(() => {
     learnedIds().then((learned) => {
+      setLearned(learned)
       setItems(nextLessonItems(store, learned, lessonSize))
       setStage('intro')
       setIdx(0)
@@ -77,12 +83,19 @@ export function LessonPage() {
   }
 
   // quiz: a radical is drawn inside a kanji, a kanji is assembled from its parts when possible
-  const quiz: SessionItem[] = items.map((id) => {
+  const base: SessionItem[] = items.map((id) => {
     const { type, ch } = parseId(id)
     if (type === 'r') return { id }
     const k = store.kanjiBy.get(ch)!
     return { id, kind: k.parts.length >= 2 ? 'assemble' : 'stroke' }
   })
+  // then a few words made of the kanji just seen and the ones learned earlier; their result is not graded
+  const known = new Set([...learned, ...items].filter((id) => id.startsWith('k:')).map((id) => id.slice(2)))
+  const words: SessionItem[] = items
+    .filter((id) => id.startsWith('k:') && canBuild('word', store.kanjiBy.get(parseId(id).ch)!, { store, known }))
+    .slice(0, MAX_WORD_TASKS)
+    .map((id) => ({ id, kind: 'word' as const }))
+  const quiz = [...base, ...words]
 
   return (
     <div className="lesson">

@@ -27,6 +27,7 @@ export function KanjiDetails({ k, compact }: { k: Kanji; compact?: boolean }) {
 
   const partIndex = (i: number) => k.parts.findIndex((p) => p.strokes.includes(i))
   const look = (i: number): StrokeLook => (hl ? (hl.includes(i) ? 'hl' : 'dim') : 'normal')
+  const known = { store, known: knownKanji(learned) }
   const words = k.words.map((id) => store.wordBy.get(id)!).filter(Boolean)
   const sentences = k.sentences.map((id) => store.sentenceBy.get(id)!).filter(Boolean)
 
@@ -138,7 +139,7 @@ export function KanjiDetails({ k, compact }: { k: Kanji; compact?: boolean }) {
         <section>
           <h2>Потренироваться</h2>
           <div className="chips">
-            {TRAINERS.filter((t) => canBuild(t.kind, k)).map((t) => (
+            {TRAINERS.filter((t) => canBuild(t.kind, k, known)).map((t) => (
               <Link key={t.kind} to={`/practice/${t.kind}?k=${encodeURIComponent(k.ch)}`} className="chip">
                 {t.title}
               </Link>
@@ -150,6 +151,8 @@ export function KanjiDetails({ k, compact }: { k: Kanji; compact?: boolean }) {
     </div>
   )
 }
+
+const knownKanji = (learned: Set<string> | undefined) => new Set([...(learned ?? [])].filter((id) => id.startsWith('k:')).map((id) => id.slice(2)))
 
 const highlightChar = (text: string, ch: string) =>
   [...text].map((c, i) => (c === ch ? <b key={i} className="hl">{c}</b> : c))

@@ -53,9 +53,12 @@ export function Session({ items, mode, onFinish, summaryActions }: Props) {
       const learnedKanji = await db.cards.where('type').equals('k').primaryKeys()
       const card = await db.cards.get(item.id)
       const { type, ch } = parseId(item.id)
+      const known = new Set(learnedKanji.map((id) => id.slice(2)))
+      // in a lesson the learner has just seen all of its kanji, so words made of them are fair game
+      if (mode === 'lesson') for (const q of queue) if (q.id.startsWith('k:')) known.add(q.id.slice(2))
       const ctx: BuildContext = {
         store,
-        known: new Set(learnedKanji.map((id) => id.slice(2))),
+        known,
         confusions: type === 'k' ? await confusionsFor(ch) : [],
         level: mode === 'lesson' ? 0 : levelFromStability(card?.stability),
       }
