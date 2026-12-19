@@ -89,4 +89,16 @@ CREATE INDEX reports_status ON reports(status, created_at);
 ALTER TABLE users ADD COLUMN email TEXT;
 `,
   },
+  {
+    version: 4,
+    sql: `
+-- every new account starts from its own random sync epoch. A browser that kept progress from another
+-- server (or from a database that was recreated) then sees a different epoch and takes the server's
+-- version, instead of silently merging that progress into a brand-new account with the same user id.
+CREATE TRIGGER users_random_epoch AFTER INSERT ON users
+BEGIN
+  UPDATE users SET sync_epoch = 1 + abs(random()) % 2000000000 WHERE id = NEW.id;
+END;
+`,
+  },
 ]

@@ -288,6 +288,17 @@ describe('sync', () => {
     expect(stale.body.error).toBe('epoch_changed')
   })
 
+  it('gives every new account its own epoch, so progress from another server is not merged in', async () => {
+    const admin = await adminClient()
+    const c = (await registered(await makeInvite(admin), 'epoch-one')).c
+    const epoch = (await c.post('/api/v1/sync/push', { epoch: null, records: [rec('k:日', 1)], logs: [] })).body.epoch
+    expect(epoch).toBeGreaterThan(0)
+    const other = (await registered(await makeInvite(admin), 'epoch-two')).c
+    const stale = await other.post('/api/v1/sync/push', { epoch, records: [rec('k:日', 1)], logs: [] })
+    expect(stale.status).toBe(409)
+    expect(stale.body.error).toBe('epoch_changed')
+  })
+
   it('rejects malformed payloads', async () => {
     const c = await user()
     expect((await c.post('/api/v1/sync/push', { epoch: null, records: [{ kind: 'bogus', key: 'x', data: 1, updatedAt: 1 }], logs: [] })).status).toBe(400)
