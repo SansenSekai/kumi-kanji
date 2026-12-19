@@ -129,7 +129,7 @@ export interface AdminProgressConfusion {
 export interface AdminUserProgress {
   user: { id: number; username: string; role: Role; createdAt: number; lastSeenAt: number | null }
   /** the level the learner started from (settings), 5 when unknown */
-  startLevel: 5 | 4 | 3
+  startLevel: 5 | 4
   cards: AdminProgressCard[]
   /** the newest answers, within `logsFrom` (ms) and capped, oldest first */
   logs: AdminProgressLog[]

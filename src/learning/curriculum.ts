@@ -7,7 +7,7 @@ export const radicalId = (ch: string): ItemId => `r:${ch}`
 export const parseId = (id: ItemId) => ({ type: id[0] as 'k' | 'r', ch: id.slice(2) })
 
 /**
- * Global learning order: the textbook order of the kanji list (data/order.json, N5 → N4 → N3),
+ * Global learning order: the textbook order of the kanji list (data/order.json, N5 → N4),
  * and every component (radical or simpler kanji) placed right before the first kanji that needs it.
  */
 export function learningOrder(store: Store): ItemId[] {
@@ -44,11 +44,11 @@ export function nextLessonItems(store: Store, learned: Set<string>, size: number
   return out
 }
 
-export type StartLevel = 5 | 4 | 3
+export type StartLevel = 5 | 4
 
 /**
- * Everything the learner is assumed to know when starting at `level`: every kanji of the lower levels (with N3
- * that is all N5 and N4 kanji), together with the radicals and simpler kanji they are built from.
+ * Everything the learner is assumed to know when starting at `level`: every kanji of the lower levels (with N4
+ * that is all N5 kanji), together with the radicals and simpler kanji they are built from.
  */
 export function itemsBeforeLevel(store: Store, level: StartLevel): ItemId[] {
   const known = new Set<ItemId>()

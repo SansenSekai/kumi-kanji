@@ -14,14 +14,17 @@ export interface Settings {
   /** colour scheme; `auto` follows the device */
   theme: Theme
   /** the level the learner started from (the items below it were marked as known) */
-  startLevel: 5 | 4 | 3
+  startLevel: 5 | 4
 }
 
 export const DEFAULT_SETTINGS: Settings = { lessonSize: 5, strokeTolerance: 1, furigana: true, theme: 'auto', startLevel: 5 }
 
 export function useSettings(): Settings {
   const row = useLiveQuery(() => db.settings.get('settings'), [])
-  return { ...DEFAULT_SETTINGS, ...(row?.value as Partial<Settings> | undefined) }
+  const s = { ...DEFAULT_SETTINGS, ...(row?.value as Partial<Settings> | undefined) }
+  // 3 was a start level of the N3 book, which now belongs to N4 (the course has no N3)
+  if ((s.startLevel as number) === 3) s.startLevel = 4
+  return s
 }
 
 export async function updateSettings(patch: Partial<Settings>) {

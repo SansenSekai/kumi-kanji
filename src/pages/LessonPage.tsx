@@ -40,7 +40,7 @@ export function LessonPage() {
   if (!items.length) {
     return (
       <div className="empty">
-        <h2>Все кандзи N5–N3 пройдены!</h2>
+        <h2>Все кандзи N5–N4 пройдены!</h2>
         <p>
           Продолжайте <Link to="/review">повторение</Link> и <Link to="/practice">тренажёры</Link>.
         </p>

@@ -58,7 +58,7 @@ export function RadicalDetails({ r }: { r: Radical }) {
       </section>
 
       <section>
-        <h2>Встречается в кандзи N5–N3</h2>
+        <h2>Встречается в кандзи N5–N4</h2>
         <div className="host-grid">
           {r.usedIn.map((c) => {
             const k = store.kanjiBy.get(c)!

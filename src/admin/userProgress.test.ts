@@ -12,7 +12,7 @@ const ctx = (assumed: string[] = []): ProgressContext => ({
     ['日', 5],
     ['月', 5],
     ['火', 4],
-    ['水', 3],
+    ['水', 4],
   ]),
   totalKanji: 4,
   totalRadicals: 10,
@@ -55,8 +55,7 @@ describe('summarizeProgress', () => {
     expect(s.forecast).toEqual([0, 0, 0, 0, 0, 0, 0])
     expect(s.levels).toEqual([
       { level: 5, learned: 0, total: 2 },
-      { level: 4, learned: 0, total: 1 },
-      { level: 3, learned: 0, total: 1 },
+      { level: 4, learned: 0, total: 2 },
     ])
     expect(s.lastAnswerAt).toBeNull()
   })
@@ -77,7 +76,7 @@ describe('summarizeProgress', () => {
     expect(s.radicalCards).toBe(1)
     expect(s.mature).toBe(1)
     expect(s.learning).toBe(2)
-    expect(s.levels.map((l) => l.learned)).toEqual([1, 1, 1])
+    expect(s.levels.map((l) => l.learned)).toEqual([1, 2])
   })
 
   it('counts a streak that ends today or yesterday, and breaks on a gap', () => {

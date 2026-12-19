@@ -14,7 +14,7 @@ export function KanjiPage() {
   const { ch = '' } = useParams()
   const store = useStore()
   const k = store.kanjiBy.get(ch)
-  if (!k) return <div className="empty">Кандзи {ch} нет в наборе N5–N3.</div>
+  if (!k) return <div className="empty">Кандзи {ch} нет в наборе N5–N4.</div>
   return <KanjiDetails key={k.ch} k={k} />
 }
 

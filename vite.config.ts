@@ -21,7 +21,7 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Куми-Кандзи — N5–N3',
+        name: 'Куми-Кандзи — N5–N4',
         short_name: 'Куми-Кандзи',
         description: 'Изучение кандзи через радикалы и тренажёры',
         lang: 'ru',

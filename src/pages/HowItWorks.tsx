@@ -9,7 +9,7 @@ export function HowItWorks() {
       <details open>
         <summary>Общая схема</summary>
         <p>
-          Кандзи изучаются в порядке учебников («Nihongo Challenge» N5–N4, затем «Nihongo So-matome» N3). Сначала вы знакомитесь с новыми знаками на <Link to="/lessons">уроках</Link>, потом они
+          Кандзи изучаются в порядке учебников («Nihongo Challenge» и «Nihongo So-matome»): сначала кандзи N5, затем N4. Сначала вы знакомитесь с новыми знаками на <Link to="/lessons">уроках</Link>, потом они
           возвращаются в <Link to="/review">повторении</Link> через всё более длинные промежутки, а на <Link to="/practice">тренажёрах</Link> можно заниматься сверх расписания.
         </p>
       </details>

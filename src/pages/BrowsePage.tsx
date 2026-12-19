@@ -5,7 +5,7 @@ import { useLearned } from '../data/hooks'
 import { Glyph } from '../components/Glyph'
 import { Furigana } from '../components/Furigana'
 
-type Tab = 'n5' | 'n4' | 'n3' | 'radicals'
+type Tab = 'n5' | 'n4' | 'radicals'
 
 const kata2hira = (s: string) => s.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
 const norm = (s: string) => kata2hira(s.toLowerCase().replace(/[.\-]/g, ''))
@@ -19,7 +19,7 @@ export function BrowsePage() {
   const query = norm(q.trim())
 
   const kanji = useMemo(() => {
-    const list = store.kanji.filter((k) => (query ? true : k.jlpt === ({ n5: 5, n4: 4, n3: 3 }[tab as 'n5' | 'n4' | 'n3'] ?? 5)))
+    const list = store.kanji.filter((k) => (query ? true : k.jlpt === ({ n5: 5, n4: 4 }[tab as 'n5' | 'n4'] ?? 5)))
     if (!query) return list
     return list.filter(
       (k) =>
@@ -42,7 +42,7 @@ export function BrowsePage() {
   )
 
   const setTab = (t: Tab) => setParams({ tab: t })
-  const showKanji = query ? kanji.length > 0 : tab === 'n5' || tab === 'n4' || tab === 'n3'
+  const showKanji = query ? kanji.length > 0 : tab === 'n5' || tab === 'n4'
   const showRadicals = query ? radicals.length > 0 : tab === 'radicals'
 
   return (
@@ -50,9 +50,9 @@ export function BrowsePage() {
       <input className="search" placeholder="Поиск: кандзи, значение, чтение (やす, きゅう), слово" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
       {!query && (
         <div className="tabs">
-          {(['n5', 'n4', 'n3', 'radicals'] as Tab[]).map((t) => (
+          {(['n5', 'n4', 'radicals'] as Tab[]).map((t) => (
             <button key={t} className={`tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
-              {{ n5: 'Кандзи N5', n4: 'Кандзи N4', n3: 'Кандзи N3', radicals: 'Радикалы' }[t]}
+              {{ n5: 'Кандзи N5', n4: 'Кандзи N4', radicals: 'Радикалы' }[t]}
             </button>
           ))}
         </div>

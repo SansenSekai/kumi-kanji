@@ -162,7 +162,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
 
     const settings = records('setting').find((r) => r.key === 'settings')
     const level = settings ? json(settings.data).startLevel : undefined
-    const startLevel = level === 4 || level === 3 ? level : 5
+    // 3 was a start level of the N3 book, which now belongs to N4 (the course has no N3)
+    const startLevel = level === 4 || level === 3 ? 4 : 5
 
     const logsFrom = Date.now() - PROGRESS_LOG_DAYS * 86400000
     const logRows = db

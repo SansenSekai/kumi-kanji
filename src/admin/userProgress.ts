@@ -2,7 +2,7 @@
 import { State } from 'ts-fsrs'
 import type { AdminUserProgress } from '../../shared/protocol'
 
-export type Level = 5 | 4 | 3
+export type Level = 5 | 4
 
 export interface ProgressContext {
   /** level of each kanji character */
@@ -81,7 +81,7 @@ export function summarizeProgress(p: AdminUserProgress, ctx: ProgressContext): P
 
   const kanjiCards = p.cards.filter((c) => c.id.startsWith('k:'))
   const radicalCards = p.cards.filter((c) => c.id.startsWith('r:'))
-  const levels = ([5, 4, 3] as const).map((level) => ({
+  const levels = ([5, 4] as const).map((level) => ({
     level,
     learned: kanjiCards.filter((c) => ctx.kanjiLevel.get(c.id.slice(2)) === level).length,
     total: [...ctx.kanjiLevel.values()].filter((l) => l === level).length,

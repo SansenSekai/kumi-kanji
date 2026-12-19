@@ -5,7 +5,7 @@ import { setStartLevel } from '../db/backup'
 import { itemsBeforeLevel, type StartLevel } from '../learning/curriculum'
 import { useSettings } from '../learning/settings'
 
-const LEVELS: StartLevel[] = [5, 4, 3]
+const LEVELS: StartLevel[] = [5, 4]
 const DELAY = 5
 
 /** Choosing the level to start from. This wipes the progress, so it takes two confirmations and a short wait. */

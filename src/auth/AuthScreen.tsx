@@ -48,7 +48,7 @@ export function AuthScreen() {
     <div className="auth">
       <div className="auth-brand jp">組</div>
       <h1>Куми-Кандзи</h1>
-      <p className="muted">Кандзи N5–N3: радикалы, слова и тренажёры</p>
+      <p className="muted">Кандзи N5–N4: радикалы, слова и тренажёры</p>
 
       <div className="tabs">
         <button type="button" className={`tab ${mode === 'login' ? 'active' : ''}`} onClick={() => navigate('/login')}>
