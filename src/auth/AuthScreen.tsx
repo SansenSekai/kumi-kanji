@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { NetworkError } from './api'
 import { useAuth } from './AuthContext'
+import { PasswordInput } from './PasswordInput'
 
 export function AuthScreen() {
   const { login, register } = useAuth()
@@ -13,6 +14,7 @@ export function AuthScreen() {
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [password2, setPassword2] = useState('')
   const [code, setCode] = useState(initialCode)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -25,6 +27,10 @@ export function AuthScreen() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    if (mode === 'register' && password !== password2) {
+      setError('Пароли не совпадают. Восстановить пароль можно только через администратора, поэтому проверьте внимательно.')
+      return
+    }
     setBusy(true)
     try {
       if (mode === 'login') await login(username, password)
@@ -66,8 +72,7 @@ export function AuthScreen() {
         </label>
         <label>
           Пароль
-          <input
-            type="password"
+          <PasswordInput
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -76,6 +81,12 @@ export function AuthScreen() {
             maxLength={128}
           />
         </label>
+        {mode === 'register' && (
+          <label>
+            Повторите пароль
+            <PasswordInput value={password2} onChange={(e) => setPassword2(e.target.value)} autoComplete="new-password" required maxLength={128} />
+          </label>
+        )}
         {mode === 'register' && <p className="muted small">Имя: 3–32 символа (буквы, цифры, _ . -). Пароль: от 8 символов.</p>}
         {error && <p className="form-error">{error}</p>}
         <button className="btn primary" disabled={busy}>

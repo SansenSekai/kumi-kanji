@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { syncNow, useSyncStatus } from '../sync/engine'
 import { useAuth } from './AuthContext'
+import { PasswordInput } from './PasswordInput'
 
 const stateText = { idle: 'синхронизировано', syncing: 'синхронизация…', offline: 'нет соединения', error: 'ошибка' } as const
 
@@ -16,18 +17,24 @@ export function AccountSection() {
   const [changing, setChanging] = useState(false)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
+  const [next2, setNext2] = useState('')
   const [message, setMessage] = useState<string | null>(null)
 
   if (!user) return null
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (next !== next2) {
+      setMessage('Новые пароли не совпадают.')
+      return
+    }
     try {
       await changePassword(current, next)
       setMessage('Пароль изменён. На других устройствах потребуется войти заново.')
       setChanging(false)
       setCurrent('')
       setNext('')
+      setNext2('')
     } catch (err) {
       setMessage((err as Error).message)
     }
@@ -103,11 +110,15 @@ export function AccountSection() {
         <form onSubmit={submit} className="auth-form inline">
           <label>
             Текущий пароль
-            <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
+            <PasswordInput value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
           </label>
           <label>
             Новый пароль (от 8 символов)
-            <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required />
+            <PasswordInput value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required />
+          </label>
+          <label>
+            Повторите новый пароль
+            <PasswordInput value={next2} onChange={(e) => setNext2(e.target.value)} autoComplete="new-password" maxLength={128} required />
           </label>
           <button className="btn primary">Сохранить</button>
         </form>

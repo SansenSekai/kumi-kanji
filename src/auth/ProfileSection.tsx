@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from './AuthContext'
+import { PasswordInput } from './PasswordInput'
 
 /** Username and optional e-mail address. */
 export function ProfileSection() {
@@ -61,7 +62,7 @@ export function ProfileSection() {
           </label>
           <label>
             Пароль для подтверждения
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
           </label>
           <button className="btn primary">Сохранить</button>
         </form>
