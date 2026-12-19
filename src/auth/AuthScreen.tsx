@@ -59,20 +59,23 @@ export function AuthScreen() {
         </button>
       </div>
 
-      <form onSubmit={submit} className="auth-form">
+      {/* keyed by mode: login and sign-up are different forms, so the browser must not reuse its sign-up classification (generate-password offer) for login */}
+      <form key={mode} onSubmit={submit} className="auth-form" id={`${mode}-form`}>
         {mode === 'register' && (
           <label>
             Код приглашения
-            <input value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="XXXXX-XXXXX" required />
+            <input name="invite" value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="XXXXX-XXXXX" required />
           </label>
         )}
         <label>
           Имя пользователя
-          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required minLength={mode === 'register' ? 3 : 1} maxLength={64} />
+          <input id={`${mode}-username`} name="username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required minLength={mode === 'register' ? 3 : 1} maxLength={64} />
         </label>
         <label>
           Пароль
           <PasswordInput
+            id={`${mode}-password`}
+            name="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -84,7 +87,7 @@ export function AuthScreen() {
         {mode === 'register' && (
           <label>
             Повторите пароль
-            <PasswordInput value={password2} onChange={(e) => setPassword2(e.target.value)} autoComplete="new-password" required maxLength={128} />
+            <PasswordInput id="register-password2" name="password2" value={password2} onChange={(e) => setPassword2(e.target.value)} autoComplete="new-password" required maxLength={128} />
           </label>
         )}
         {mode === 'register' && <p className="muted small">Имя: 3–32 символа (буквы, цифры, _ . -). Пароль: от 8 символов.</p>}
