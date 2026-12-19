@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../data/store'
 import type { ItemId } from '../db/db'
-import { nextLessonItems, parseId } from '../learning/curriculum'
-import { canBuild } from '../learning/exercises'
+import { kanjiId, nextLessonItems, parseId } from '../learning/curriculum'
+import { pickLessonTasks } from '../learning/exercises'
 import { learn, learnedIds } from '../learning/srs'
 import { useSettings } from '../learning/settings'
 import { Session, type SessionItem } from '../components/Session'
@@ -91,10 +91,14 @@ export function LessonPage() {
   })
   // then a few words made of the kanji just seen and the ones learned earlier; their result is not graded
   const known = new Set([...learned, ...items].filter((id) => id.startsWith('k:')).map((id) => id.slice(2)))
-  const words: SessionItem[] = items
-    .filter((id) => id.startsWith('k:') && canBuild('word', store.kanjiBy.get(parseId(id).ch)!, { store, known }))
-    .slice(0, MAX_WORD_TASKS)
-    .map((id) => ({ id, kind: 'word' as const }))
+  // each task gets a different word or sentence (one word can fit several of the kanji, e.g. 山川)
+  const kanjiOfLesson = items.filter((id) => id.startsWith('k:')).map((id) => store.kanjiBy.get(parseId(id).ch)!)
+  const words: SessionItem[] = pickLessonTasks({ store, known }, kanjiOfLesson, MAX_WORD_TASKS).map((t) => ({
+    id: kanjiId(t.ch),
+    kind: t.kind,
+    wordId: t.wordId,
+    sentenceId: t.sentenceId,
+  }))
   const quiz = [...base, ...words]
 
   return (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Store } from '../data/store'
 import type { Kanji, Word } from '../data/types'
-import { assemblableKanji, buildExercise, canBuild, wordCandidates, type BuildContext } from './exercises'
+import { assemblableKanji, buildExercise, canBuild, gapCandidates, pickLessonTasks, wordCandidates, type BuildContext } from './exercises'
 
 const kanji = (ch: string): Kanji =>
   ({ ch, jlpt: 5, parts: [], paths: ['M0 0'], words: [], sentences: [], lookalikes: [], on: [], kun: [], meanings: [ch] }) as unknown as Kanji
@@ -76,5 +76,81 @@ describe('buildExercise word', () => {
   it('falls back to another trainer when no word fits', () => {
     const ex = buildExercise(ctx([]), 'word', store.kanjiBy.get('火')!)
     expect(ex.kind).toBe('stroke')
+  })
+})
+
+describe('pickLessonTasks', () => {
+  const pick = (known: string[], chars: string[], max = 3) =>
+    pickLessonTasks({ store, known: new Set(known) }, chars.map((c) => store.kanjiBy.get(c)!), max)
+
+  it('does not ask the same word for two kanji of one lesson', () => {
+    // 日本 is the only word for both 日 and 本 here
+    expect(pick(['日', '本'], ['日', '本']).length).toBe(1)
+  })
+
+  it('every task gets a different word', () => {
+    for (let i = 0; i < 30; i++) {
+      const picked = pick(['日', '本', '人', '休'], ['日', '本', '人', '休'])
+      expect(new Set(picked.map((p) => p.wordId)).size).toBe(picked.length)
+    }
+  })
+
+  it('respects the limit and skips kanji with no context', () => {
+    expect(pick(['日', '本', '人', '休'], ['日', '本', '人', '休'], 1).length).toBe(1)
+    expect(pick([], ['火'])).toEqual([])
+  })
+
+  it('buildExercise uses the chosen word', () => {
+    for (let i = 0; i < 20; i++) {
+      const ex = buildExercise({ ...ctx(['日', '本', '人']), wordId: '5' }, 'word', store.kanjiBy.get('日')!)
+      if (ex.kind !== 'word') throw new Error('expected a word exercise')
+      expect(ex.word.id).toBe('5')
+    }
+  })
+})
+
+describe('gap contexts for early lessons', () => {
+  // 月 has no word to assemble, only a sentence and kana-mixed words; 田 only appears in a sentence with an unknown kanji
+  const gw = [word('g1', '月'), word('g2', 'お月'), word('g3', '月火'), word('g4', '田月')]
+  const gs = [{ id: 1, jp: '月がきれいよ。', ru: 'Луна прекрасна.', kanji: ['月'] }, { id: 2, jp: '田で月を見る', ru: '…', kanji: ['田', '月'] }, { id: 3, jp: '月と木', ru: '…', kanji: ['月', '木'] }]
+  const withGaps = (() => {
+    const t = kanji('月')
+    t.words = gw.map((w) => w.id)
+    t.sentences = gs.map((s) => s.id)
+    const k = [t, kanji('火'), kanji('田'), kanji('木')]
+    return {
+      kanji: k, kanjiBy: new Map(k.map((x) => [x.ch, x])), radicals: [],
+      words: gw, wordBy: new Map(gw.map((w) => [w.id, w])),
+      sentenceBy: new Map(gs.map((s) => [s.id, s])),
+    } as unknown as Store
+  })()
+  const k = withGaps.kanjiBy.get('月')!
+
+  it('only contexts the learner can read, never the bare kanji', () => {
+    const c = gapCandidates({ store: withGaps, known: new Set(['月']) }, k)
+    expect(c.words.map((w) => w.text)).toEqual(['お月'])
+    expect(c.sentences.map((s) => s.id)).toEqual([1])
+  })
+
+  it('knowing more kanji opens more contexts', () => {
+    const c = gapCandidates({ store: withGaps, known: new Set(['月', '火', '木']) }, k)
+    expect(c.words.map((w) => w.text).sort()).toEqual(['お月', '月火'])
+    expect(c.sentences.map((s) => s.id)).toEqual([1, 3])
+  })
+
+  it('a lesson falls back to a gap task and never repeats a context', () => {
+    for (let i = 0; i < 30; i++) {
+      const tasks = pickLessonTasks({ store: withGaps, known: new Set(['月']) }, [k, withGaps.kanjiBy.get('火')!], 3)
+      expect(tasks[0]).toMatchObject({ ch: '月', kind: 'gap' })
+      const keys = tasks.map((t) => t.sentenceId ?? t.wordId)
+      expect(new Set(keys).size).toBe(keys.length)
+    }
+  })
+
+  it('buildExercise blanks the chosen sentence', () => {
+    const ex = buildExercise({ store: withGaps, known: new Set(['月']), confusions: [], level: 0, sentenceId: 1 }, 'gap', k)
+    if (ex.kind !== 'gap') throw new Error('expected a gap exercise')
+    expect(ex.sentence?.id).toBe(1)
+    expect(ex.before + ex.after).toBe('がきれいよ。')
   })
 })

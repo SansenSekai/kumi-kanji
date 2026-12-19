@@ -70,6 +70,10 @@ export interface BuildContext {
   confusions: string[]
   /** 0 for new items, grows with FSRS stability; makes exercises harder */
   level: number
+  /** a specific word for the `word` and `gap` trainers (the lesson picks distinct contexts up front) */
+  wordId?: string
+  /** a specific sentence for the `gap` trainer */
+  sentenceId?: number
 }
 
 const rnd = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]
@@ -170,12 +174,20 @@ function distractors(ctx: BuildContext, k: Kanji, reading: string | undefined, c
 
 function buildGap(ctx: BuildContext, k: Kanji): GapExercise {
   const { store } = ctx
-  const words = k.words.map((id) => store.wordBy.get(id)!).filter(Boolean)
-  const sentences = k.sentences.map((id) => store.sentenceBy.get(id)!).filter(Boolean)
-  const useSentence = sentences.length > 0 && (words.length === 0 || (ctx.level > 0 && Math.random() < 0.4))
+  const everything = {
+    words: k.words.map((id) => store.wordBy.get(id)!).filter(Boolean),
+    sentences: k.sentences.map((id) => store.sentenceBy.get(id)!).filter(Boolean),
+  }
+  // contexts made of known kanji first; with none, any context rather than no exercise
+  const fit = gapCandidates(ctx, k)
+  const { words, sentences } = fit.words.length || fit.sentences.length ? fit : everything
+  const chosenSentence = ctx.sentenceId != null ? everything.sentences.find((s) => s.id === ctx.sentenceId) : undefined
+  const chosenWord = ctx.wordId ? everything.words.find((w) => w.id === ctx.wordId) : undefined
+  const useSentence =
+    !!chosenSentence || (!chosenWord && sentences.length > 0 && (words.length === 0 || (ctx.level > 0 && Math.random() < 0.4)))
 
   if (useSentence) {
-    const s = rnd(sentences)
+    const s = chosenSentence ?? rnd(sentences)
     const i = s.jp.indexOf(k.ch)
     const opts = distractors(ctx, k, undefined, 5, new Set())
     return {
@@ -185,7 +197,7 @@ function buildGap(ctx: BuildContext, k: Kanji): GapExercise {
       options: shuffle([k.ch, ...opts]),
     }
   }
-  const w = rnd(words)
+  const w = chosenWord ?? rnd(words)
   const seg = w.segs.find((s) => s.r && s.t.includes(k.ch))
   const reading = seg && seg.t === k.ch ? seg.r : undefined
   const i = w.text.indexOf(k.ch)
@@ -276,12 +288,78 @@ function wordTiles(ctx: BuildContext, answer: string[]): string[] {
   return shuffle([...answer, ...extra])
 }
 
+/** Prefer words from the JLPT lists: they are more useful than rare ones. */
+const preferCommon = (candidates: WordCandidate[]) => {
+  const common = candidates.filter((c) => c.word.jlpt != null)
+  return common.length ? common : candidates
+}
+
+/** True if every kanji of `text` other than `k` itself is known (so the learner can read the whole context). */
+function readable(ctx: KnownContext, k: Kanji, text: string): boolean {
+  for (const c of text) if (IDEOGRAPH.test(c) && c !== k.ch && c !== '々' && !ctx.known.has(c)) return false
+  return true
+}
+
+/**
+ * Contexts for a "gap" task made only of kanji the learner knows: words (not the bare kanji, that would be a blank
+ * with nothing around it) and sentences.
+ */
+export function gapCandidates(ctx: KnownContext, k: Kanji): { words: Word[]; sentences: Sentence[] } {
+  const { store } = ctx
+  return {
+    words: k.words.map((id) => store.wordBy.get(id)!).filter((w) => w && w.text !== k.ch && readable(ctx, k, w.text)),
+    sentences: k.sentences.map((id) => store.sentenceBy.get(id)!).filter((s) => s && readable(ctx, k, s.jp)),
+  }
+}
+
+export interface LessonTask {
+  ch: string
+  kind: 'word' | 'gap'
+  /** the word to assemble, or to blank in a `gap` task */
+  wordId?: string
+  /** the sentence to blank in a `gap` task */
+  sentenceId?: number
+}
+
+/**
+ * Picks at most `max` context tasks for the end of a lesson, each with a different word or sentence, built only
+ * from kanji the learner knows. For each kanji, in order: a word to assemble (「山川」), else a sentence or a word
+ * with the kanji blanked out (「月がきれいよ」, 「お金」). One word often fits several kanji, and asking it twice
+ * teaches nothing, so a kanji whose contexts are all taken gets no task. Early lessons have little to choose
+ * from, so this may well return fewer than `max`, or nothing.
+ */
+export function pickLessonTasks(ctx: KnownContext, kanji: Kanji[], max: number): LessonTask[] {
+  const used = new Set<string>()
+  const out: LessonTask[] = []
+  for (const k of kanji) {
+    if (out.length >= max) break
+    const free = wordCandidates(ctx, k).filter((c) => !used.has(`w${c.word.id}`))
+    if (free.length) {
+      const { word } = rnd(preferCommon(free))
+      used.add(`w${word.id}`)
+      out.push({ ch: k.ch, kind: 'word', wordId: word.id })
+      continue
+    }
+    const gap = gapCandidates(ctx, k)
+    const sentences = gap.sentences.filter((s) => !used.has(`s${s.id}`))
+    const words = gap.words.filter((w) => !used.has(`w${w.id}`))
+    if (sentences.length) {
+      const s = rnd(sentences)
+      used.add(`s${s.id}`)
+      out.push({ ch: k.ch, kind: 'gap', sentenceId: s.id })
+    } else if (words.length) {
+      const w = rnd(words)
+      used.add(`w${w.id}`)
+      out.push({ ch: k.ch, kind: 'gap', wordId: w.id })
+    }
+  }
+  return out
+}
+
 function buildWord(ctx: BuildContext, k: Kanji): WordExercise | null {
   const candidates = wordCandidates(ctx, k)
   if (!candidates.length) return null
-  // words from the JLPT lists are more useful than rare ones
-  const common = candidates.filter((c) => c.word.jlpt != null)
-  const { word, answer } = rnd(common.length ? common : candidates)
+  const { word, answer } = (ctx.wordId && candidates.find((c) => c.word.id === ctx.wordId)) || rnd(preferCommon(candidates))
   return { kind: 'word', target: k.ch, word, answer, tiles: wordTiles(ctx, answer), labels: ctx.level < 2 }
 }
 

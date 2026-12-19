@@ -13,6 +13,9 @@ export interface SessionItem {
   id: ItemId
   /** force a trainer; otherwise one is picked for the item */
   kind?: TrainerKind
+  /** the word (`word` and `gap` trainers) or sentence (`gap`) to use, when the caller has chosen it */
+  wordId?: string
+  sentenceId?: number
 }
 
 export type SessionMode = 'review' | 'practice' | 'lesson'
@@ -61,6 +64,8 @@ export function Session({ items, mode, onFinish, summaryActions }: Props) {
         known,
         confusions: type === 'k' ? await confusionsFor(ch) : [],
         level: mode === 'lesson' ? 0 : levelFromStability(card?.stability),
+        wordId: item.wordId,
+        sentenceId: item.sentenceId,
       }
       let exercise: Exercise
       let kanji: Kanji
