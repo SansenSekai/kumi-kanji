@@ -96,6 +96,50 @@ export interface AdminOverview {
   version: string
 }
 
+/* ---- admin: learner progress (read only) ---- */
+
+/** Compact view of a synced card: just what the metrics need. `state` is the ts-fsrs State (0 new … 3 relearning). */
+export interface AdminProgressCard {
+  id: string
+  state: number
+  stability: number
+  difficulty: number
+  reps: number
+  lapses: number
+  /** ms timestamp of the next review, null if unknown */
+  due: number | null
+  learnedAt: number
+}
+
+export interface AdminProgressLog {
+  ts: number
+  item: string
+  exercise: string
+  correct: boolean
+  rating: number
+}
+
+export interface AdminProgressConfusion {
+  target: string
+  chosen: string
+  count: number
+  last: number
+}
+
+export interface AdminUserProgress {
+  user: { id: number; username: string; role: Role; createdAt: number; lastSeenAt: number | null }
+  /** the level the learner started from (settings), 5 when unknown */
+  startLevel: 5 | 4 | 3
+  cards: AdminProgressCard[]
+  /** the newest answers, within `logsFrom` (ms) and capped, oldest first */
+  logs: AdminProgressLog[]
+  logsFrom: number
+  /** all answers ever stored, also those older than `logsFrom` */
+  logsTotal: number
+  firstLogAt: number | null
+  confusions: AdminProgressConfusion[]
+}
+
 /* ---- error reports ---- */
 
 export const REPORT_KINDS = ['translation', 'reading', 'example', 'mnemonic', 'other'] as const

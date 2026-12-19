@@ -17,6 +17,7 @@ import { installApp, snooze, useInstallHint } from './install'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import { AuthScreen } from './auth/AuthScreen'
 import { AdminPage } from './pages/AdminPage'
+import { AdminUserPage } from './pages/AdminUserPage'
 import { AboutPage } from './pages/AboutPage'
 import { syncNow, useSyncStatus } from './sync/engine'
 
@@ -69,6 +70,7 @@ function Root() {
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 {user?.role === 'admin' && <Route path="/admin" element={<AdminPage />} />}
+                {user?.role === 'admin' && <Route path="/admin/users/:id" element={<AdminUserPage />} />}
                 <Route path="*" element={<HomePage />} />
               </Routes>
             </main>

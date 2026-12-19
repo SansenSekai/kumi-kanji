@@ -1,11 +1,25 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
-import type { AdminInvite, AdminOverview, AdminReport, AdminUser, ReportKind } from '../../shared/protocol.ts'
+import type {
+  AdminInvite,
+  AdminOverview,
+  AdminProgressCard,
+  AdminProgressConfusion,
+  AdminProgressLog,
+  AdminReport,
+  AdminUser,
+  AdminUserProgress,
+  ReportKind,
+} from '../../shared/protocol.ts'
 import { setAppSetting } from '../db.ts'
 import { HttpError, parse, requireAdmin } from '../http.ts'
 import { formatInviteCode, generateInviteCode, generatePassword, hashPassword } from '../security.ts'
 import { maxUsers, registrationOpen } from '../session.ts'
 import { passwordSchema } from './auth.ts'
+
+/** How far back the progress view reads answers, and the most it returns. */
+const PROGRESS_LOG_DAYS = 120
+const PROGRESS_LOG_LIMIT = 20000
 
 const idParams = z.object({ id: z.coerce.number().int().positive() })
 const patchUser = z.object({
@@ -99,6 +113,79 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         cards: r.cards,
         logs: r.logs,
       })),
+    }
+  })
+
+  // Read-only learner metrics for the admin. Aggregation is done in the browser from this compact data
+  // (it needs the kanji list for levels, which the server does not load).
+  app.get('/users/:id/progress', async (req): Promise<AdminUserProgress> => {
+    const { id } = parse(idParams, req.params)
+    const user = db.prepare('SELECT id, username, role, created_at, last_seen_at FROM users WHERE id = ?').get(id) as
+      | { id: number; username: string; role: 'user' | 'admin'; created_at: number; last_seen_at: number | null }
+      | undefined
+    if (!user) throw new HttpError(404, 'not_found', 'Пользователь не найден')
+
+    const records = (kind: string) =>
+      db.prepare('SELECT key, data FROM records WHERE user_id = ? AND kind = ?').all(id, kind) as { key: string; data: string }[]
+    const json = (s: string): Record<string, unknown> => {
+      try {
+        const v: unknown = JSON.parse(s)
+        return v && typeof v === 'object' ? (v as Record<string, unknown>) : {}
+      } catch {
+        return {}
+      }
+    }
+    const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
+    const time = (v: unknown): number | null => {
+      const t = typeof v === 'string' || typeof v === 'number' ? +new Date(v) : NaN
+      return Number.isFinite(t) ? t : null
+    }
+
+    const cards: AdminProgressCard[] = records('card').map((r) => {
+      const d = json(r.data)
+      return {
+        id: r.key,
+        state: num(d.state),
+        stability: num(d.stability),
+        difficulty: num(d.difficulty),
+        reps: num(d.reps),
+        lapses: num(d.lapses),
+        due: time(d.due),
+        learnedAt: num(d.learnedAt),
+      }
+    })
+
+    const confusions: AdminProgressConfusion[] = records('confusion').map((r) => {
+      const d = json(r.data)
+      return { target: String(d.target ?? ''), chosen: String(d.chosen ?? ''), count: num(d.count), last: num(d.last) }
+    })
+
+    const settings = records('setting').find((r) => r.key === 'settings')
+    const level = settings ? json(settings.data).startLevel : undefined
+    const startLevel = level === 4 || level === 3 ? level : 5
+
+    const logsFrom = Date.now() - PROGRESS_LOG_DAYS * 86400000
+    const logRows = db
+      .prepare('SELECT ts, data FROM logs WHERE user_id = ? AND ts >= ? ORDER BY ts DESC LIMIT ?')
+      .all(id, logsFrom, PROGRESS_LOG_LIMIT) as { ts: number; data: string }[]
+    const logs: AdminProgressLog[] = logRows
+      .reverse()
+      .map((l) => {
+        const d = json(l.data)
+        return { ts: l.ts, item: String(d.item ?? ''), exercise: String(d.exercise ?? ''), correct: d.correct === true, rating: num(d.rating) }
+      })
+      .filter((l) => l.item)
+    const totals = db.prepare('SELECT COUNT(*) AS n, MIN(ts) AS first FROM logs WHERE user_id = ?').get(id) as { n: number; first: number | null }
+
+    return {
+      user: { id: user.id, username: user.username, role: user.role, createdAt: user.created_at, lastSeenAt: user.last_seen_at },
+      startLevel,
+      cards,
+      logs,
+      logsFrom,
+      logsTotal: totals.n,
+      firstLogAt: totals.first,
+      confusions,
     }
   })
 

@@ -295,7 +295,7 @@ export function AdminPage() {
               {users.map((u) => (
                 <tr key={u.id} className={u.disabledAt ? 'muted' : ''}>
                   <td>
-                    {u.username}
+                    <Link to={`/admin/users/${u.id}`}>{u.username}</Link>
                     {u.role === 'admin' && <span className="tag"> админ</span>}
                     {u.disabledAt && <span className="tag"> заблокирован</span>}
                   </td>
@@ -304,6 +304,9 @@ export function AdminPage() {
                   <td>{u.cards}</td>
                   <td>{u.logs}</td>
                   <td className="actions">
+                    <Link to={`/admin/users/${u.id}`} className="btn small">
+                      Метрики
+                    </Link>
                     {u.role !== 'admin' && (
                       <>
                         <button className="btn small" onClick={() => run(() => api('PATCH', `/admin/users/${u.id}`, { disabled: !u.disabledAt }))}>

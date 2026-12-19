@@ -212,6 +212,66 @@ describe('admin', () => {
     expect(row.pass_hash).not.toContain(second.body.password)
   })
 
+  it('shows a learner progress to the admin only, without changing anything', async () => {
+    const admin = await adminClient()
+    const { c } = await registered(await makeInvite(admin))
+    const other = (await registered(await makeInvite(admin), 'bob')).c
+    const me = (await c.get('/api/v1/auth/me')).body.user
+    const now = Date.now()
+    await c.post('/api/v1/sync/push', {
+      epoch: null,
+      records: [
+        { kind: 'card', key: 'k:日', data: { type: 'k', state: 2, stability: 30, difficulty: 4.5, reps: 5, lapses: 1, due: new Date(now + 86400000).toISOString(), learnedAt: now - 1000 }, updatedAt: 10 },
+        { kind: 'card', key: 'r:亻', data: 'broken', updatedAt: 10 },
+        { kind: 'confusion', key: '日>月', data: { id: '日>月', target: '日', chosen: '月', count: 3, last: now }, updatedAt: 10 },
+        { kind: 'setting', key: 'settings', data: { startLevel: 4, lessonSize: 5 }, updatedAt: 10 },
+      ],
+      logs: [
+        { uid: 'log-00001', ts: now - 1000, data: { item: 'k:日', exercise: 'gap', correct: true, rating: 3 } },
+        { uid: 'log-00002', ts: now - 500, data: { item: 'k:日', exercise: 'stroke', correct: false, rating: 1 } },
+        // too old for the detailed view, but still counted in the total
+        { uid: 'log-00003', ts: now - 400 * 86400000, data: { item: 'k:日', exercise: 'gap', correct: true, rating: 3 } },
+        { uid: 'log-00004', ts: now - 100, data: {} },
+      ],
+    })
+
+    // other users and anonymous callers cannot read it
+    expect((await other.get(`/api/v1/admin/users/${me.id}/progress`)).status).toBe(403)
+    expect((await new Client(env).get(`/api/v1/admin/users/${me.id}/progress`)).status).toBe(401)
+    expect((await admin.get('/api/v1/admin/users/9999/progress')).status).toBe(404)
+
+    const res = await admin.get(`/api/v1/admin/users/${me.id}/progress`)
+    expect(res.status).toBe(200)
+    const p = res.body
+    expect(p.user).toMatchObject({ id: me.id, username: 'alice', role: 'user' })
+    expect(p.startLevel).toBe(4)
+    expect(p.cards).toHaveLength(2)
+    const card = p.cards.find((x: { id: string }) => x.id === 'k:日')
+    expect(card).toMatchObject({ state: 2, stability: 30, difficulty: 4.5, reps: 5, lapses: 1 })
+    expect(card.due).toBeGreaterThan(now)
+    // a damaged record does not break the view
+    expect(p.cards.find((x: { id: string }) => x.id === 'r:亻')).toMatchObject({ state: 0, lapses: 0, due: null })
+    expect(p.confusions).toEqual([{ target: '日', chosen: '月', count: 3, last: now }])
+    // oldest first; the old answer is only in the total; an entry without an item is skipped
+    expect(p.logs.map((l: { exercise: string }) => l.exercise)).toEqual(['gap', 'stroke'])
+    expect(p.logs[1]).toMatchObject({ item: 'k:日', correct: false, rating: 1 })
+    expect(p.logsTotal).toBe(4)
+    expect(p.firstLogAt).toBe(now - 400 * 86400000)
+
+    // reading it changed nothing
+    const pull = (await c.get('/api/v1/sync/pull?since=0')).body
+    expect(pull.records).toHaveLength(4)
+    expect(pull.logs).toHaveLength(4)
+  })
+
+  it('defaults the start level and returns empty progress for a user without data', async () => {
+    const admin = await adminClient()
+    const { c } = await registered(await makeInvite(admin))
+    const me = (await c.get('/api/v1/auth/me')).body.user
+    const p = (await admin.get(`/api/v1/admin/users/${me.id}/progress`)).body
+    expect(p).toMatchObject({ startLevel: 5, cards: [], logs: [], confusions: [], logsTotal: 0, firstLogAt: null })
+  })
+
   it('lists users with counters and an overview', async () => {
     const admin = await adminClient()
     const { c } = await registered(await makeInvite(admin))

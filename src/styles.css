@@ -476,3 +476,14 @@ select { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px
 .report-form { margin-top: 1rem; max-width: 460px; }
 .report-text { white-space: pre-wrap; max-width: 36rem; }
 .table td.wrap { white-space: normal; }
+
+/* admin: learner metrics, bar charts drawn with plain CSS (no chart library, works offline) */
+.bars { display: flex; align-items: stretch; gap: 3px; height: 96px; }
+.bar-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.bar { width: 100%; min-height: 2px; background: var(--line); border-radius: 3px 3px 0 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.bar-ok { width: 100%; background: var(--ok); }
+.bars.forecast { height: 110px; }
+.bars.forecast .bar-ok { background: var(--accent); }
+.bars-nums { display: flex; gap: 3px; margin-top: 0.2rem; }
+.bars-nums span { flex: 1; text-align: center; }
+.bars-axis { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.25rem; }
