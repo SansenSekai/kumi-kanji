@@ -32,6 +32,9 @@ export function AdminPage() {
   const [copied, setCopied] = useState<number | null>(null)
   const [reports, setReports] = useState<AdminReport[]>([])
   const [showResolved, setShowResolved] = useState(false)
+  // the password the server just issued; it is not stored anywhere, so it is shown once
+  const [issued, setIssued] = useState<{ username: string; password: string } | null>(null)
+  const [passwordCopied, setPasswordCopied] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -78,6 +81,29 @@ export function AdminPage() {
       setTimeout(() => setCopied(null), 1500)
     } catch {
       prompt('Скопируйте ссылку-приглашение:', link(i))
+    }
+  }
+
+  const resetPassword = async (u: AdminUser) => {
+    if (!confirm(`Сбросить пароль «${u.username}» на случайный? Пользователь будет выведен из аккаунта на всех устройствах.`)) return
+    try {
+      const res = await api<{ password: string }>('POST', `/admin/users/${u.id}/reset-password`)
+      setIssued({ username: u.username, password: res.password })
+      setPasswordCopied(false)
+      setError(null)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const copyPassword = async () => {
+    if (!issued) return
+    try {
+      await navigator.clipboard.writeText(issued.password)
+      setPasswordCopied(true)
+      setTimeout(() => setPasswordCopied(false), 1500)
+    } catch {
+      prompt('Скопируйте пароль:', issued.password)
     }
   }
 
@@ -236,6 +262,23 @@ export function AdminPage() {
 
       <section>
         <h2>Пользователи</h2>
+        {issued && (
+          <div className="setting">
+            <span>
+              Новый пароль для «{issued.username}»: <strong className="mono">{issued.password}</strong>
+              <br />
+              <span className="muted small">Показывается один раз. Передайте его пользователю: сменить пароль можно в настройках.</span>
+            </span>
+            <span className="row">
+              <button className="btn small" onClick={() => void copyPassword()}>
+                {passwordCopied ? 'Скопировано' : 'Копировать'}
+              </button>
+              <button className="btn small" onClick={() => setIssued(null)}>
+                Скрыть
+              </button>
+            </span>
+          </div>
+        )}
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -266,14 +309,8 @@ export function AdminPage() {
                         <button className="btn small" onClick={() => run(() => api('PATCH', `/admin/users/${u.id}`, { disabled: !u.disabledAt }))}>
                           {u.disabledAt ? 'Разблокировать' : 'Заблокировать'}
                         </button>
-                        <button
-                          className="btn small"
-                          onClick={() => {
-                            const password = prompt(`Новый пароль для «${u.username}» (от 8 символов):`)
-                            if (password) void run(() => api('PATCH', `/admin/users/${u.id}`, { password }))
-                          }}
-                        >
-                          Пароль
+                        <button className="btn small" onClick={() => void resetPassword(u)}>
+                          Сбросить пароль
                         </button>
                         <button
                           className="btn small danger"

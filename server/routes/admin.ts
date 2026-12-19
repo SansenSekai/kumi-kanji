@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { AdminInvite, AdminOverview, AdminReport, AdminUser, ReportKind } from '../../shared/protocol.ts'
 import { setAppSetting } from '../db.ts'
 import { HttpError, parse, requireAdmin } from '../http.ts'
-import { formatInviteCode, generateInviteCode, hashPassword } from '../security.ts'
+import { formatInviteCode, generateInviteCode, generatePassword, hashPassword } from '../security.ts'
 import { maxUsers, registrationOpen } from '../session.ts'
 import { passwordSchema } from './auth.ts'
 
@@ -125,6 +125,19 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       }
     })()
     return { ok: true }
+  })
+
+  // Sets a random temporary password and returns it once. The user is signed out on every device.
+  app.post('/users/:id/reset-password', async (req): Promise<{ password: string }> => {
+    const { id } = parse(idParams, req.params)
+    targetUser(id)
+    const password = generatePassword()
+    const passHash = await hashPassword(password)
+    db.transaction(() => {
+      db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(passHash, id)
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id)
+    })()
+    return { password }
   })
 
   app.delete('/users/:id', async (req) => {

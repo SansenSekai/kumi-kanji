@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto'
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto'
 
 const N = 16384
 const R = 8
@@ -52,6 +52,16 @@ export function generateInviteCode(): string {
   let code = ''
   for (const b of bytes) code += ALPHABET[b % 32]
   return code
+}
+
+/* Lowercase letters and digits without look-alikes (no i, l, o, 0, 1): easy to read out loud and to type. */
+const PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+/** A temporary password for the admin's "reset" button: 10 characters like `k7m2x-qr9pd` (about 49 bits). */
+export function generatePassword(): string {
+  let out = ''
+  for (let i = 0; i < 10; i++) out += PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]
+  return `${out.slice(0, 5)}-${out.slice(5)}`
 }
 
 export function formatInviteCode(code: string): string {

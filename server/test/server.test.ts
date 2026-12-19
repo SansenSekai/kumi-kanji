@@ -183,6 +183,35 @@ describe('admin', () => {
     expect((await new Client(env).login('alice', 'reset-password-1')).status).toBe(401)
   })
 
+  it('resets a password to a random readable one and signs the user out', async () => {
+    const admin = await adminClient()
+    const { c } = await registered(await makeInvite(admin))
+    const me = (await c.get('/api/v1/auth/me')).body.user
+    const adminId = (await admin.get('/api/v1/auth/me')).body.user.id
+
+    // only the admin may do this, and only for ordinary users that exist
+    expect((await c.post(`/api/v1/admin/users/${me.id}/reset-password`)).status).toBe(403)
+    expect((await admin.post(`/api/v1/admin/users/${adminId}/reset-password`)).status).toBe(400)
+    expect((await admin.post('/api/v1/admin/users/9999/reset-password')).status).toBe(404)
+
+    const first = await admin.post(`/api/v1/admin/users/${me.id}/reset-password`)
+    expect(first.status).toBe(200)
+    // 10 characters in two groups, no look-alikes (i, l, o, 0, 1)
+    expect(first.body.password).toMatch(/^[a-hjkmnp-z2-9]{5}-[a-hjkmnp-z2-9]{5}$/)
+    expect((await c.get('/api/v1/auth/me')).body.user).toBeNull()
+    expect((await new Client(env).login('alice', 'password-123')).status).toBe(401)
+    expect((await new Client(env).login('alice', first.body.password)).status).toBe(200)
+
+    const second = await admin.post(`/api/v1/admin/users/${me.id}/reset-password`)
+    expect(second.body.password).not.toBe(first.body.password)
+    expect((await new Client(env).login('alice', first.body.password)).status).toBe(401)
+    expect((await new Client(env).login('alice', second.body.password)).status).toBe(200)
+
+    // the password is not kept anywhere in plain text
+    const row = env.db.prepare('SELECT pass_hash FROM users WHERE id = ?').get(me.id) as { pass_hash: string }
+    expect(row.pass_hash).not.toContain(second.body.password)
+  })
+
   it('lists users with counters and an overview', async () => {
     const admin = await adminClient()
     const { c } = await registered(await makeInvite(admin))
