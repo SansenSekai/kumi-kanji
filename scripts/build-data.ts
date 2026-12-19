@@ -15,7 +15,7 @@ const json = (f: string) => JSON.parse(read(f))
 // ---------- kanji list ----------
 // The set and its learning order come from the textbooks (data/order.json); `level` is the book's level.
 const kanjiData = json('kanji-data.json') as Record<string, { jlpt_new: number | null; freq: number | null }>
-const orderGroups = JSON.parse(readFileSync(join(ROOT, 'data', 'order.json'), 'utf8')) as { level: 5 | 4 | 3; title: string; kanji: string }[]
+const orderGroups = JSON.parse(readFileSync(join(ROOT, 'data', 'order.json'), 'utf8')) as { level: 5 | 4; title: string; kanji: string }[]
 const setList = orderGroups.flatMap((g) => [...g.kanji].map((ch) => ({ ch, jlpt: g.level, freq: kanjiData[ch]?.freq ?? null })))
 if (new Set(setList.map((k) => k.ch)).size !== setList.length) throw new Error('duplicate kanji in data/order.json')
 const inSet = new Set(setList.map((k) => k.ch))
