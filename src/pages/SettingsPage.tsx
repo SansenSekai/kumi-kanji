@@ -53,7 +53,7 @@ export function SettingsPage() {
       <section>
         <h2>Обучение</h2>
         <label className="setting">
-          <span>Элементов в уроке</span>
+          <span>Кандзи в уроке (радикалы сверх этого)</span>
           <select value={settings.lessonSize} onChange={(e) => updateSettings({ lessonSize: Number(e.target.value) })}>
             {[3, 4, 5, 6, 8, 10].map((n) => (
               <option key={n} value={n}>

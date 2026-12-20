@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { State } from 'ts-fsrs'
 import type { Store } from '../data/store'
 import type { Kanji, Radical } from '../data/types'
-import { itemsBeforeLevel, learningOrder } from './curriculum'
+import { itemsBeforeLevel, learningOrder, nextLessonItems } from './curriculum'
 import { assumedKnownCard } from './srs'
 
 const kanji = (ch: string, jlpt: 5 | 4, parts: string[]): Kanji => ({ ch, jlpt, parts: parts.map((el) => ({ el })) }) as unknown as Kanji
@@ -57,5 +57,27 @@ describe('assumedKnownCard', () => {
       expect(+c.last_review!).toBeLessThan(+now)
       expect(c.dirty).toBe(0)
     }
+  })
+})
+describe('nextLessonItems', () => {
+  // order: r:一 k:日 k:木 k:林 r:灬 k:森 k:月
+  const ids = (learned: string[], size: number) => nextLessonItems(store, new Set(learned), size)
+
+  it('the size counts kanji, radicals come on top', () => {
+    expect(ids([], 1)).toEqual(['r:一', 'k:日'])
+    expect(ids([], 2)).toEqual(['r:一', 'k:日', 'k:木'])
+    expect(ids([], 4)).toEqual(['r:一', 'k:日', 'k:木', 'k:林', 'r:灬', 'k:森'])
+  })
+
+  it('a radical stays with the kanji that introduces it and is never left for the next lesson', () => {
+    expect(ids(['r:一', 'k:日', 'k:木'], 1)).toEqual(['k:林'])
+    expect(ids(['r:一', 'k:日', 'k:木'], 2)).toEqual(['k:林', 'r:灬', 'k:森'])
+    expect(ids(['r:一', 'k:日', 'k:木', 'k:林', 'r:灬', 'k:森'], 3)).toEqual(['k:月'])
+  })
+
+  it('consecutive lessons cover the same kanji whatever radicals they carry', () => {
+    const first = ids([], 3)
+    const second = ids(first, 3)
+    expect([...first, ...second].filter((i) => i.startsWith('k:'))).toEqual(['k:日', 'k:木', 'k:林', 'k:森', 'k:月'])
   })
 })

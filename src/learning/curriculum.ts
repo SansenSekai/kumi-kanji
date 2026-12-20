@@ -32,14 +32,18 @@ export function learningOrder(store: Store): ItemId[] {
   return order
 }
 
-/** Next items to study: the first not-yet-learned entries of the global order. */
+/**
+ * Next items to study: the first not-yet-learned entries of the global order. `size` counts kanji only; the radicals
+ * that come with them are extra (they stand right before the kanji that introduces them), so a lesson of 5 always
+ * covers 5 kanji of the book and radicals never push kanji into the next lesson.
+ */
 export function nextLessonItems(store: Store, learned: Set<string>, size: number): ItemId[] {
   const out: ItemId[] = []
+  let kanji = 0
   for (const id of learningOrder(store)) {
     if (learned.has(id)) continue
     out.push(id)
-    // keep a radical together with the kanji that introduces it
-    if (out.length >= size && id.startsWith('k:')) break
+    if (id.startsWith('k:') && ++kanji >= size) break
   }
   return out
 }
