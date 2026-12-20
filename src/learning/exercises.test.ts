@@ -44,6 +44,12 @@ describe('word candidates only use kanji the learner knows', () => {
     expect(texts(['本'], '日')).toEqual(['日本'])
   })
 
+  it('words outside the course lists (rare words, names) are never offered', () => {
+    const s = { ...store, words: [word('u1', '日本', null), word('u2', '休日')] } as unknown as Store
+    expect(wordCandidates({ store: s, known: new Set(['本', '日']) }, store.kanjiBy.get('日')!).map((c) => c.word.id)).toEqual([])
+    expect(wordCandidates({ store: s, known: new Set(['日']) }, store.kanjiBy.get('休')!).map((c) => c.word.id)).toEqual(['u2'])
+  })
+
   it('a word needs all of its kanji', () => {
     expect(texts(['本'], '日')).not.toContain('日本人')
     expect(texts(['本', '人'], '日').sort()).toEqual(['日本', '日本人'])

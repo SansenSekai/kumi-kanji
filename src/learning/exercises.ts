@@ -131,6 +131,9 @@ function wordIndex(store: Store): Map<string, WordCandidate[]> {
   if (!index) {
     index = new Map()
     for (const word of store.words) {
+      // only words from the course lists (N5/N4 and the book's former N3): the rest are rare words and names that
+      // a dictionary added for coverage (千鳥, 関東), and their translations are often odd
+      if (word.jlpt == null) continue
       const answer = assemblableKanji(store, word)
       if (!answer) continue
       for (const c of answer) index.set(c, [...(index.get(c) ?? []), { word, answer }])
@@ -307,7 +310,7 @@ function readable(ctx: KnownContext, k: Kanji, text: string): boolean {
 export function gapCandidates(ctx: KnownContext, k: Kanji): { words: Word[]; sentences: Sentence[] } {
   const { store } = ctx
   return {
-    words: k.words.map((id) => store.wordBy.get(id)!).filter((w) => w && w.text !== k.ch && readable(ctx, k, w.text)),
+    words: k.words.map((id) => store.wordBy.get(id)!).filter((w) => w && w.jlpt != null && w.text !== k.ch && readable(ctx, k, w.text)),
     sentences: k.sentences.map((id) => store.sentenceBy.get(id)!).filter((s) => s && readable(ctx, k, s.jp)),
   }
 }

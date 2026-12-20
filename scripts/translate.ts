@@ -21,6 +21,10 @@ interface Overrides {
   kanji?: Record<string, { meanings?: string; mnemonic?: string }>
   radicals?: Record<string, { meaning?: string; mnemonic?: string }>
   words?: Record<string, string>
+  /** Russian translation of an example sentence, by sentence id */
+  sentences?: Record<string, string>
+  /** example sentences dropped from the course, by id (their kanji lists are cleaned too) */
+  removeSentences?: number[]
 }
 
 const readJson = <T>(file: string, fallback: T): T => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback)
@@ -104,6 +108,15 @@ for (const w of base.words) {
     if (!w.meaning) { missing.push(`word ${wordKey(w)}`); w.meaning = w.meaningEn }
   }
 }
+
+// sentences: manual translations win; dropped sentences are removed from the list and from every kanji that cites them
+const dropped = new Set(ov.removeSentences ?? [])
+base.sentences = base.sentences.filter((s) => !dropped.has(s.id))
+for (const s of base.sentences) {
+  const t = ov.sentences?.[String(s.id)]
+  if (t) s.ru = t
+}
+for (const k of base.kanji) k.sentences = k.sentences.filter((id) => !dropped.has(id))
 
 mkdirSync(OUT, { recursive: true })
 for (const key of ['kanji', 'radicals', 'words', 'sentences'] as const) {
