@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { exportProgress, importProgress, resetProgress } from '../db/backup'
+import { exportProgress, importProgress } from '../db/backup'
 import { updateSettings, useSettings, type Theme } from '../learning/settings'
 import { AccountSection } from '../auth/AccountSection'
 import { ProfileSection } from '../auth/ProfileSection'
 import { LevelSection } from './LevelSection'
+import { ResetProgress } from './ResetProgress'
 import { HowItWorks } from './HowItWorks'
 
 export function SettingsPage() {
@@ -90,21 +91,7 @@ export function SettingsPage() {
             Загрузить из файла
           </button>
           <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
-          <button
-            className="btn danger"
-            onClick={async () => {
-              if (confirm('Удалить весь прогресс (и на сервере, и на всех устройствах)? Это нельзя отменить.')) {
-                try {
-                  await resetProgress()
-                  setMessage('Прогресс сброшен.')
-                } catch (e) {
-                  setMessage(`Ошибка: ${(e as Error).message}`)
-                }
-              }
-            }}
-          >
-            Сбросить прогресс
-          </button>
+          <ResetProgress onDone={(m) => setMessage(m.text)} />
         </div>
         {message && <p>{message}</p>}
       </section>

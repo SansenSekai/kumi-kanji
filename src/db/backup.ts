@@ -61,12 +61,9 @@ export async function importProgress(file: File) {
   })
 }
 
-export async function resetProgress() {
-  const settings = await db.settings.toArray()
-  await replaceServer(settings.map(settingToRecord), [])
-  await syncTransaction(async () => {
-    await Promise.all([db.cards.clear(), db.logs.clear(), db.confusions.clear()])
-  })
+/** Deletes all progress (here and on the server) and returns the start level to N5. Other settings are kept. */
+export async function resetProgress(store: Store) {
+  await setStartLevel(store, 5)
 }
 
 /**
