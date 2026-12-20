@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Store } from '../data/store'
 import type { Kanji, Word } from '../data/types'
-import { assemblableKanji, buildExercise, canBuild, gapCandidates, pickLessonTasks, wordCandidates, type BuildContext } from './exercises'
+import { assemblableKanji, buildExercise, canBuild, exerciseForItem, gapCandidates, pickLessonTasks, wordCandidates, type BuildContext } from './exercises'
 
 const kanji = (ch: string): Kanji =>
   ({ ch, jlpt: 5, parts: [], paths: ['M0 0'], words: [], sentences: [], lookalikes: [], on: [], kun: [], meanings: [ch] }) as unknown as Kanji
@@ -152,5 +152,33 @@ describe('gap contexts for early lessons', () => {
     if (ex.kind !== 'gap') throw new Error('expected a gap exercise')
     expect(ex.sentence?.id).toBe(1)
     expect(ex.before + ex.after).toBe('がきれいよ。')
+  })
+})
+
+describe('exerciseForItem for radicals', () => {
+  const rad = { ch: 'ノ', usedIn: ['九', '千'] }
+  const parts = (...els: string[]) => els.map((el, i) => ({ el, strokes: [i] }))
+  const s = (() => {
+    const a = { ...kanji('九'), parts: parts('ノ', '乙'), paths: ['M0 0', 'M1 1'] }
+    const b = { ...kanji('千'), parts: parts('ノ', '十'), paths: ['M0 0', 'M1 1', 'M2 2'] }
+    const k = [a, b]
+    return { kanji: k, kanjiBy: new Map(k.map((x) => [x.ch, x])), radicalBy: new Map([[rad.ch, rad]]), words: [], radicals: [rad] } as unknown as Store
+  })()
+  const c = (known: string[]): BuildContext => ({ store: s, known: new Set(known), confusions: [], level: 0 })
+
+  it('in a lesson a radical is drawn, never assembled (the kanji is assembled on its own)', () => {
+    for (let i = 0; i < 60; i++) {
+      const { exercise } = exerciseForItem(c(['九']), 'r:ノ', { lesson: true })
+      expect(exercise.kind).toBe('stroke')
+    }
+  })
+
+  it('does not assemble right after an assemble, and moves to another kanji when it can', () => {
+    for (let i = 0; i < 60; i++) {
+      const { exercise } = exerciseForItem(c(['九', '千']), 'r:ノ', { avoid: 'assemble' })
+      expect(exercise.kind).toBe('stroke')
+    }
+    for (let i = 0; i < 20; i++) expect(exerciseForItem(c(['九', '千']), 'r:ノ', { avoidHost: '九' }).kanji.ch).toBe('千')
+    expect(exerciseForItem(c(['九']), 'r:ノ', { avoidHost: '九' }).kanji.ch).toBe('九') // nothing else to show
   })
 })

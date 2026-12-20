@@ -10,6 +10,7 @@ import { Session, type SessionItem } from '../components/Session'
 import { KanjiDetails } from './KanjiPage'
 import { RadicalDetails } from './RadicalPage'
 import { Glyph } from '../components/Glyph'
+import { useSwipe } from '../components/useSwipe'
 
 type Stage = 'intro' | 'quiz' | 'done'
 
@@ -35,6 +36,26 @@ export function LessonPage() {
       setSaveError(false)
     })
   }, [store, lessonSize, round])
+
+  // on a phone: swipe through the kanji of the lesson. The last one still needs the button, because the check
+  // that follows cannot be left again.
+  useSwipe(
+    {
+      onLeft: () => {
+        if (items && idx + 1 < items.length) {
+          setIdx(idx + 1)
+          window.scrollTo(0, 0)
+        }
+      },
+      onRight: () => {
+        if (idx > 0) {
+          setIdx(idx - 1)
+          window.scrollTo(0, 0)
+        }
+      },
+    },
+    stage === 'intro',
+  )
 
   if (!items) return <div className="loading">…</div>
   if (!items.length) {
@@ -70,7 +91,7 @@ export function LessonPage() {
         {type === 'r' ? <RadicalDetails key={id} r={store.radicalBy.get(ch)!} /> : <KanjiDetails key={id} k={store.kanjiBy.get(ch)!} compact />}
         <div className="lesson-nav">
           {idx > 0 && (
-            <button className="btn" onClick={() => setIdx(idx - 1)}>
+            <button className="btn" onClick={() => { setIdx(idx - 1); window.scrollTo(0, 0) }}>
               Назад
             </button>
           )}

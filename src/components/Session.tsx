@@ -45,6 +45,7 @@ export function Session({ items, mode, onFinish, summaryActions }: Props) {
   const [current, setCurrent] = useState<Current | null>(null)
   const [results, setResults] = useState<Map<ItemId, Outcome>>(new Map())
   const [lastKind, setLastKind] = useState<TrainerKind | undefined>()
+  const [lastHost, setLastHost] = useState<string | undefined>()
 
   const done = pos >= queue.length
 
@@ -73,14 +74,14 @@ export function Session({ items, mode, onFinish, summaryActions }: Props) {
         kanji = store.kanjiBy.get(ch)!
         exercise = buildExercise(ctx, item.kind, kanji)
       } else {
-        ;({ exercise, kanji } = exerciseForItem(ctx, item.id, lastKind))
+        ;({ exercise, kanji } = exerciseForItem(ctx, item.id, { avoid: lastKind, avoidHost: lastHost, lesson: mode === 'lesson' }))
       }
       if (!cancelled) setCurrent({ item, exercise, kanji, key: pos })
     })()
     return () => {
       cancelled = true
     }
-  }, [pos, queue, done, store, mode, lastKind])
+  }, [pos, queue, done, store, mode, lastKind, lastHost])
 
   // results are final once done, so this fires exactly once per session
   useEffect(() => {
@@ -97,6 +98,7 @@ export function Session({ items, mode, onFinish, summaryActions }: Props) {
     // failed items come back once at the end of the session
     if (first && ratingOf(outcome) === Rating.Again) setQueue((q) => [...q, item])
     setLastKind(exercise.kind)
+    setLastHost(current.kanji.ch)
     setCurrent(null)
     setPos((p) => p + 1)
   }

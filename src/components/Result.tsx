@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import type { Outcome } from '../learning/srs'
+import { useSwipe } from './useSwipe'
 
 interface Props {
   outcome: Outcome
@@ -22,6 +23,9 @@ export function Result({ outcome, onNext, children }: Props) {
       window.removeEventListener('keydown', onKey)
     }
   }, [onNext])
+
+  // on a phone: swipe left for "Дальше"
+  useSwipe({ onLeft: onNext })
 
   const status = !outcome.correct || outcome.hinted ? 'bad' : outcome.mistakes ? 'meh' : 'good'
   const title = { good: 'Верно!', meh: 'Верно, но с ошибками', bad: 'Нужно повторить' }[status]

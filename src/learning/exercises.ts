@@ -378,8 +378,18 @@ export function buildExercise(ctx: BuildContext, kind: TrainerKind, k: Kanji, fo
  * Picks an exercise for a review item. Kanji get any trainer; radicals are reviewed inside a
  * kanji that contains them (draw the missing radical or assemble the kanji).
  */
-export function exerciseForItem(ctx: BuildContext, id: ItemId, avoid?: TrainerKind): { exercise: Exercise; kanji: Kanji } {
+export interface ItemOptions {
+  /** the trainer of the previous exercise: not repeated back to back */
+  avoid?: TrainerKind
+  /** the kanji the previous exercise was about: a radical is shown in another kanji when possible */
+  avoidHost?: string
+  /** a lesson: the kanji themselves are assembled elsewhere in the check, so a radical is only ever drawn */
+  lesson?: boolean
+}
+
+export function exerciseForItem(ctx: BuildContext, id: ItemId, opts: ItemOptions = {}): { exercise: Exercise; kanji: Kanji } {
   const { store } = ctx
+  const { avoid, avoidHost, lesson } = opts
   const { type, ch } = parseId(id)
   if (type === 'k') {
     const k = store.kanjiBy.get(ch)!
@@ -391,8 +401,10 @@ export function exerciseForItem(ctx: BuildContext, id: ItemId, avoid?: TrainerKi
   const r = store.radicalBy.get(ch)!
   const hosts = r.usedIn.map((c) => store.kanjiBy.get(c)!).filter(Boolean)
   const preferred = hosts.filter((h) => ctx.known.has(h.ch))
-  const host = rnd(preferred.length ? preferred : hosts)
-  const asAssemble = host.parts.length >= 2 && ctx.known.has(host.ch) && Math.random() < 0.3
+  const pool = preferred.length ? preferred : hosts
+  const host = rnd(pool.filter((h) => h.ch !== avoidHost).length ? pool.filter((h) => h.ch !== avoidHost) : pool)
+  // "assemble the kanji" would repeat the check of the kanji itself when radical and kanji come one after another
+  const asAssemble = !lesson && avoid !== 'assemble' && host.parts.length >= 2 && ctx.known.has(host.ch) && Math.random() < 0.3
   return {
     exercise: asAssemble ? buildAssemble(ctx, host) : buildStroke(ctx, host, ch),
     kanji: host,
