@@ -100,6 +100,59 @@ for (const r of base.radicals) {
   if (mn) r.mnemonic = mn
   if (!o?.meaning && !c?.meaning) missing.push(`radical ${r.ch}`)
 }
+// Spelling and reading fixes for words already built into base.json (same table as build-data.ts).
+// base.json is not always rebuilt, so the fixes are repeated here; ids and kanji links stay as they are.
+const FIX_WORDS: Record<string, [text: string, reading: string]> = {
+  '楽む|たのしむ': ['楽しむ', 'たのしむ'],
+  '下る|さがる': ['下がる', 'さがる'],
+  '真中|まんなか': ['真ん中', 'まんなか'],
+  '伯父|おじさん': ['伯父さん', 'おじさん'],
+  '反る|かえる': ['反る', 'そる'],
+  '消しゴム|けしゴム': ['消しゴム', 'けしごむ'],
+  '広東|カントン': ['広東', 'かんとん'],
+  '回る、回す|まわる、まわす': ['回る', 'まわる'],
+}
+const kataToHira = (s: string) => s.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+for (const w of base.words) {
+  const fix = FIX_WORDS[wordKey(w)]
+  if (!fix) continue
+  const [text, reading] = fix
+  // keep the existing furigana split: it is the same kanji with the same reading pattern
+  const segs = w.segs.map((s) => ({ ...s }))
+  if (w.text === '楽む') segs.splice(0, segs.length, { t: '楽', r: 'たの', k: 'kun' }, { t: 'しむ' })
+  else if (w.text === '下る') segs.splice(0, segs.length, { t: '下', r: 'さ', k: 'kun' }, { t: 'がる' })
+  else if (w.text === '真中') segs.splice(0, segs.length, { t: '真', r: 'ま', k: 'kun' }, { t: 'ん' }, { t: '中', r: 'なか', k: 'kun' })
+  else if (w.text === '伯父') segs.splice(0, segs.length, { t: '伯父', r: 'おじ' }, { t: 'さん' })
+  else if (w.text === '反る') segs.splice(0, segs.length, { t: '反', r: 'そ', k: 'kun' }, { t: 'る' })
+  else if (w.text === '回る、回す') segs.splice(0, segs.length, { t: '回', r: 'まわ', k: 'kun' }, { t: 'る' })
+  else if (w.text === '広東') segs.splice(0, segs.length, { t: '広東', r: 'かんとん' })
+  const joined = segs.map((s) => s.t).join('')
+  const read = kataToHira(segs.map((s) => s.r ?? s.t).join(''))
+  if (joined !== text || read !== kataToHira(reading)) throw new Error(`fix segs mismatch ${w.text}`)
+  w.text = text
+  w.reading = reading
+  w.segs = segs
+  w.kanji = [...new Set([...text].filter((c) => base.kanji.some((k) => k.ch === c)))]
+}
+// the second verb of the glued row, appended so existing word ids do not shift
+if (!base.words.some((w) => w.text === '回す' && w.reading === 'まわす')) {
+  const src = base.words.find((w) => w.text === '回る' && w.reading === 'まわる')
+  if (src) {
+    const id = String(Math.max(...base.words.map((w) => Number(w.id))) + 1)
+    base.words.push({
+      ...src,
+      id,
+      text: '回す',
+      reading: 'まわす',
+      segs: [{ t: '回', r: 'まわ', k: 'kun' }, { t: 'す' }],
+      meaning: '',
+      meaningEn: 'to turn, to rotate; to pass around',
+    })
+    const host = base.kanji.find((k) => k.ch === '回')
+    if (host && !host.words.includes(id)) host.words.push(id)
+  }
+}
+
 for (const w of base.words) {
   const o = ov.words?.[wordKey(w)]
   if (o) w.meaning = o

@@ -145,10 +145,23 @@ function russianFor(text: string, reading: string): string {
 
 const words: Word[] = []
 const wordKey = new Set<string>()
+// Mistakes in the source vocab lists (checked against JMdict): wrong spelling or reading.
+// Applied before the word is built, so furigana and the kanji links follow the corrected form.
+const FIX_WORDS: Record<string, [text: string, reading: string]> = {
+  '楽む|たのしむ': ['楽しむ', 'たのしむ'], // missing okurigana in vocab-n4
+  '下る|さがる': ['下がる', 'さがる'], // さがる is written 下がる; 下る is くだる
+  '真中|まんなか': ['真ん中', 'まんなか'],
+  '伯父|おじさん': ['伯父さん', 'おじさん'], // the list paired 伯父 with the reading of 伯父さん
+  '反る|かえる': ['反る', 'そる'], // the gloss is "to warp", which is そる; かえる means "to return"
+  '消しゴム|けしゴム': ['消しゴム', 'けしごむ'],
+  '広東|カントン': ['広東', 'かんとん'],
+}
 function addWord(text: string, reading: string, en: string, jlpt: 5 | 4 | 3 | null): Word | undefined {
   const tidy = (s: string) => s.replace(/[～〜]/g, '').replace(/[(（][^)）]*[)）]/g, '').replace(/\s+/g, '')
   text = tidy(text)
   reading = tidy(reading)
+  const fix = FIX_WORDS[`${text}|${reading}`]
+  if (fix) [text, reading] = fix
   if (reading.endsWith('する') && !text.endsWith('する')) reading = reading.slice(0, -2)
   if (!text || !reading || !/[\u4e00-\u9fff]/.test(text)) return
   const key = `${text}|${reading}`
@@ -175,6 +188,13 @@ for (const [file, lvl] of [['vocab-n5.csv', 5], ['vocab-n4.csv', 4], ['vocab-n3.
     if (!expr) continue
     const text = expr.split(/;\s*/)[0]
     const rd = reading.split(/;\s*/)[0]
+    // one list row glues two verbs together: 回る、回す / まわる、まわす
+    if (text.includes('、') && rd.includes('、')) {
+      const ts = text.split('、')
+      const rs = rd.split('、')
+      if (ts.length === rs.length) ts.forEach((t, i) => addWord(t, rs[i], meaning, lvl))
+      continue
+    }
     addWord(text, rd, meaning, lvl)
   }
 }
