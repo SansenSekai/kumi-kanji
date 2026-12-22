@@ -174,7 +174,8 @@ function TreeItem({ node, k, depth, onHl, colorIndex }: { node: TreeNode; k: Kan
   const store = useStore()
   const el = node.el!
   const href = componentHref(store, el)
-  const meaning = componentMeaning(store, el) || (node.orig ? componentMeaning(store, node.orig) : '')
+  const origMeaning = node.orig && node.orig !== el ? componentMeaning(store, node.orig) : ''
+  const meaning = origMeaning || componentMeaning(store, el)
   const children = flatten(node)
   const show = () => onHl(node.s)
   return (

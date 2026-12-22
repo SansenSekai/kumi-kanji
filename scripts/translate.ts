@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Dataset } from '../src/data/types.ts'
+import { applyRadicalFixes } from './lib/radical-fixes.ts'
 
 const ROOT = join(import.meta.dirname, '..')
 const DATA = join(ROOT, 'data')
@@ -170,6 +171,7 @@ for (const s of base.sentences) {
   if (t) s.ru = t
 }
 for (const k of base.kanji) k.sentences = k.sentences.filter((id) => !dropped.has(id))
+applyRadicalFixes(base.kanji, base.radicals)
 
 mkdirSync(OUT, { recursive: true })
 for (const key of ['kanji', 'radicals', 'words', 'sentences'] as const) {

@@ -37,9 +37,12 @@ export function useStore(): Store {
   return s
 }
 
+/** Original characters that are not taught as their own card, but appear as `orig`. */
+const ORIG_MEANING: Record<string, string> = { 肉: 'мясо' }
+
 /** Meaning of any component: a radical or a kanji from the set. */
 export function componentMeaning(store: Store, el: string): string {
-  return store.radicalBy.get(el)?.meaning ?? store.kanjiBy.get(el)?.meanings[0] ?? ''
+  return store.radicalBy.get(el)?.meaning ?? store.kanjiBy.get(el)?.meanings[0] ?? ORIG_MEANING[el] ?? ''
 }
 
 export function componentHref(store: Store, el: string): string | null {

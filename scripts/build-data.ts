@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseKanjiVG, directParts, compactTree, type Part } from './lib/kanjivg.ts'
+import { applyRadicalFixes } from './lib/radical-fixes.ts'
 import { align, isKanji, type Readings } from './lib/furigana.ts'
 import type { Dataset, Kanji, Radical, Word, Sentence, TreeNode } from '../src/data/types.ts'
 
@@ -267,6 +268,7 @@ for (const a of kanji) {
 }
 
 // ---------- output ----------
+applyRadicalFixes(kanji, radicals)
 const data: Dataset = { kanji, radicals, words, sentences }
 mkdirSync(OUT, { recursive: true })
 writeFileSync(join(OUT, 'base.json'), JSON.stringify(data))
